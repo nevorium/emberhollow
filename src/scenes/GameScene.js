@@ -26,12 +26,14 @@ import {
   REGIONS,
   regionIdAtPixel,
   FEN_X0,
+  PEDDLER,
 } from '../data.js';
 import { buildWorld, restoreBuildings, placeBuildingSprite, updateCropSprite, canPlace } from '../world.js';
 import { Player, Enemy, Villager, Drop, bondRank, BOND_THRESHOLDS } from '../entities.js';
 import { UI } from '../ui.js';
 import { Tutorial } from '../tutorial.js';
 import { DGID, ROOM_LABEL } from '../dungeon.js';
+import { dailyStock, sellPrice, makeOrder, ROUTE_COST } from '../trade.js';
 import {
   buildFloor,
   teardownDungeon,
@@ -221,6 +223,9 @@ export default class GameScene extends Phaser.Scene {
         this.ui.toast('Autosave tersimpan.', '#9aa4c0', 1500);
       },
     });
+
+    // ---------- Peddler Mira + gerobak (M7) ----------
+    this._spawnPeddler();
 
     // ---------- Fen Warden (elite region 2) ----------
     if (!this.state.flags.wardenSlain) {
@@ -484,6 +489,162 @@ export default class GameScene extends Phaser.Scene {
     this.floatText(this.player.x, this.player.y - 24, `-${dmg}`, '#e06a6a');
     this.cameras.main.shake(120, 0.004);
     if (st.player.hp <= 0) this._die();
+  }
+
+  // ==========================================================
+  // DAGANG (M7) — Peddler Mira, jalur dagang, kontrak
+  // ==========================================================
+  _spawnPeddler() {
+    const px = this.hearth.x + 150,
+      py = this.hearth.y + 26;
+    this.peddler = this.add.image(px, py, 'npc_peddler').setDepth(7);
+    this.peddlerCart = this.add.image(px + 46, py + 4, 'b_cart').setDepth(6);
+    this.peddlerName = this.add
+      .text(px, py - 26, PEDDLER.name, {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        color: '#ffd968',
+        stroke: '#000',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5)
+      .setDepth(8);
+    this.tweens.add({ targets: this.peddler, y: py - 2, duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    this._setPeddlerOpen(true);
+    if (!this.state.flags.order) this.ensureOrder();
+  }
+  _setPeddlerOpen(open) {
+    this.peddlerOpen = open;
+    if (!this.peddler) return;
+    this.peddler.setVisible(open);
+    this.peddlerName.setVisible(open);
+    this.peddlerCart.setVisible(open);
+  }
+  nearPeddler() {
+    if (!this.peddler || !this.peddlerOpen) return false;
+    return Math.hypot(this.peddler.x - this.player.x, this.peddler.y - this.player.y) < 72;
+  }
+  shopStock() {
+    const st = this.state;
+    const day = st.time.day;
+    const b = st.flags.shopBought;
+    const bought = b && b.day === day ? b.buys : {};
+    return dailyStock(day, !!st.flags.tradeRoute, !!st.flags.fenOutpost)
+      .map((r) => ({ ...r, n: r.n - (bought[r.key] || 0) }))
+      .filter((r) => r.n > 0);
+  }
+  _markBought(key) {
+    const st = this.state;
+    const day = st.time.day;
+    if (!st.flags.shopBought || st.flags.shopBought.day !== day) st.flags.shopBought = { day, buys: {} };
+    st.flags.shopBought.buys[key] = (st.flags.shopBought.buys[key] || 0) + 1;
+  }
+  buyItem(key) {
+    const st = this.state;
+    const row = this.shopStock().find((r) => r.key === key);
+    if (!row || row.n <= 0) return false;
+    if (st.gold < row.price) {
+      this.ui.toast(`Gold kurang: ${ITEMS[key].name} ${row.price}g (kamu ${st.gold}g).`, '#e06a6a', 2600);
+      return false;
+    }
+    st.gold -= row.price;
+    st.addItem(key, 1);
+    this._markBought(key);
+    sfx.play('coin');
+    this.floatText(this.peddler.x, this.peddler.y - 30, `-${row.price}g`, '#ffd968');
+    this.ui.toast(`Beli ${ITEMS[key].name} — ${row.price}g.`, '#ffd968', 2200);
+    this.ui.refreshAll();
+    return true;
+  }
+  sellItem(key) {
+    const st = this.state;
+    if (st.countItem(key) <= 0) return false;
+    const price = sellPrice(key, st.time.day, !!st.flags.tradeRoute);
+    st.removeItem(key, 1);
+    st.gold += price;
+    st.stats.traded = (st.stats.traded || 0) + 1;
+    sfx.play('coin');
+    this.floatText(this.peddler.x, this.peddler.y - 30, `+${price}g`, '#8ce87f');
+    this.ui.refreshAll();
+    return true;
+  }
+  openTradeRoute() {
+    const st = this.state;
+    if (st.flags.tradeRoute) return false;
+    if (!st.flags.fenOutpost) {
+      this.ui.toast('Jalur dagang butuh Fen Outpost terbuka dulu (timur gerbang).', '#e06a6a', 3500);
+      return false;
+    }
+    if (st.gold < ROUTE_COST) {
+      this.ui.toast(`Butuh ${ROUTE_COST} gold untuk membuka jalur dagang.`, '#e06a6a', 3000);
+      return false;
+    }
+    st.gold -= ROUTE_COST;
+    st.flags.tradeRoute = true;
+    sfx.play('level');
+    this.cameras.main.flash(240, 90, 70, 30);
+    this.ui.toast('JALUR DAGANG TERBUKA! Kafilah Ashen Fen mulai menjual bahan Rank 2.', '#ffd968', 5000);
+    this.ui.refreshAll();
+    return true;
+  }
+  // wrapper untuk panel (refresh panel setelah aksi)
+  _rerenderShop() {
+    if (this.ui.panels.shop) {
+      this.ui.closePanel('shop');
+      this.ui.openShop();
+    }
+  }
+  buyShopRow(key) {
+    const ok = this.buyItem(key);
+    this._rerenderShop();
+    return ok;
+  }
+  sellShopRow(key) {
+    const ok = this.sellItem(key);
+    this._rerenderShop();
+    return ok;
+  }
+  buyTradeRoute() {
+    const ok = this.openTradeRoute();
+    this._rerenderShop();
+    return ok;
+  }
+  deliverShopOrder() {
+    const ok = this.deliverOrder();
+    this._rerenderShop();
+    return ok;
+  }
+
+  ensureOrder() {
+    const st = this.state;
+    if (st.flags.order && st.flags.order.day === st.time.day) return st.flags.order;
+    st.flags.order = makeOrder(st.time.day, !!st.flags.fenOutpost);
+    return st.flags.order;
+  }
+  deliverOrder() {
+    const st = this.state;
+    const o = st.flags.order;
+    if (!o) return false;
+    if (st.countItem(o.key) < o.n) {
+      this.ui.toast(`Kontrak belum cukup: ${ITEMS[o.key].name} ${st.countItem(o.key)}/${o.n}.`, '#e06a6a', 2800);
+      return false;
+    }
+    st.removeItem(o.key, o.n);
+    st.gold += o.gold;
+    st.addXp(o.xp);
+    st.flags.ordersDone = (st.flags.ordersDone || 0) + 1;
+    sfx.play('level');
+    this.ui.toast(`Kontrak selesai: +${o.gold}g, +${o.xp} XP.`, '#8ce87f', 4000);
+    this.floatText(this.peddler.x, this.peddler.y - 34, `+${o.gold}g`, '#ffd968');
+    st.flags.order = makeOrder(st.time.day, !!st.flags.fenOutpost);
+    this.ui.refreshAll();
+    return true;
+  }
+  dailyTrade() {
+    this.state.flags.shopBought = { day: this.state.time.day, buys: {} };
+    this.ensureOrder();
+    this._setPeddlerOpen(true);
+    this.ui.toast(`${PEDDLER.name}: ${PEDDLER.titles[0]}`, '#ffd968', 4200);
   }
 
   // ==========================================================
@@ -1118,6 +1279,15 @@ export default class GameScene extends Phaser.Scene {
     }
 
     // villager terdekat → dialog
+    // pedagang (M7) — menang kalau lebih dekat daripada villager terdekat
+    if (this.nearPeddler()) {
+      const pd = Math.hypot(this.peddler.x - p.x, this.peddler.y - p.y);
+      const vNear = this.villagerEnts.reduce((m, v) => Math.min(m, Math.hypot(v.x - p.x, v.y - p.y)), Infinity);
+      if (pd <= vNear) {
+        this.ui.openShop();
+        return;
+      }
+    }
     let bestV = null,
       bd = 56;
     for (const v of this.villagerEnts) {
@@ -1176,6 +1346,11 @@ export default class GameScene extends Phaser.Scene {
   _updateHint() {
     if (this.placement) return; // sudah di-set
     const p = this.player;
+    if (this.nearPeddler()) {
+      const route = this.state.flags.tradeRoute ? 'jalur dagang terbuka' : 'beli / jual / kontrak';
+      this.ui.setHint(`E — ${PEDDLER.name} (${route})`);
+      return;
+    }
     let bestV = null,
       bd = 56;
     for (const v of this.villagerEnts) {
@@ -1411,6 +1586,10 @@ export default class GameScene extends Phaser.Scene {
     } else if (ph.id === 'dawn') {
       this._endRaid();
       this.ui.toast(`☀ Hari ${st.time.day} — desa selamat dari raid!`, '#8ce87f', 4000);
+      this.dailyTrade();
+    } else if (ph.id === 'night' && this.peddlerOpen) {
+      this._setPeddlerOpen(false);
+      this.ui.toast('Peddler Mira menutup gerobak sampai fajar.', '#9aa4c0', 3000);
     }
   }
 

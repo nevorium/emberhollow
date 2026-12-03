@@ -1065,6 +1065,170 @@ check(
   JSON.stringify(warden)
 );
 
+// ============================================================
+// 11c) M7 — PEDDLER MIRA: beli/jual, jalur dagang, kontrak
+// ============================================================
+await page.keyboard.press('Escape');
+await page.waitForTimeout(200);
+const ped = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  sc.player.setPosition(sc.peddler.x - 34, sc.peddler.y + 26);
+  sc.player.setVelocity(0, 0);
+  return { open: sc.peddlerOpen, x: sc.peddler.x, y: sc.peddler.y, gold: sc.state.gold };
+});
+await page.waitForTimeout(800);
+check('Peddler Mira mangkal di plaza (siang)', ped.open === true, JSON.stringify(ped));
+
+await page.keyboard.press('e');
+await page.waitForTimeout(500);
+const shopOpen = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  return { panel: !!sc.ui.panels.shop, hint: sc.ui.hintText.text };
+});
+check('E di dekat peddler → panel shop terbuka', shopOpen.panel === true, JSON.stringify(shopOpen));
+await page.screenshot({ path: '/tmp/s7-shop.png' });
+
+// BELI
+const buy1 = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const st = sc.state;
+  st.gold = 400;
+  const row = sc.shopStock()[0];
+  const g0 = st.gold,
+    c0 = st.countItem(row.key);
+  const ok = sc.buyItem(row.key);
+  return { key: row.key, price: row.price, ok, dGold: st.gold - g0, dItem: st.countItem(row.key) - c0 };
+});
+check(
+  'beli barang: gold turun, item masuk',
+  buy1.ok === true && buy1.dGold === -buy1.price && buy1.dItem === 1,
+  JSON.stringify(buy1)
+);
+
+// BELI gagal kalau gold kurang
+const buyPoor = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const st = sc.state;
+  st.gold = 0;
+  const row = sc.shopStock()[1];
+  const ok = sc.buyItem(row.key);
+  return { ok, gold: st.gold, key: row.key };
+});
+check('gold kurang → beli ditolak', buyPoor.ok === false && buyPoor.gold === 0, JSON.stringify(buyPoor));
+
+// JUAL
+const sell1 = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const st = sc.state;
+  st.addItem('wood', 3);
+  const g0 = st.gold,
+    c0 = st.countItem('wood');
+  const ok = sc.sellItem('wood');
+  return { ok, dGold: st.gold - g0, dItem: st.countItem('wood') - c0 };
+});
+check(
+  'jual barang: gold naik, item berkurang',
+  sell1.ok === true && sell1.dGold > 0 && sell1.dItem === -1,
+  JSON.stringify(sell1)
+);
+
+// harga & stok deterministik per hari, berubah antar hari
+const tradePure = await page.evaluate(async () => {
+  const m = await import('/src/trade.js');
+  const a = m
+    .dailyStock(2, false, false)
+    .map((r) => r.key + ':' + r.price)
+    .join('|');
+  const b = m
+    .dailyStock(2, false, false)
+    .map((r) => r.key + ':' + r.price)
+    .join('|');
+  const c = m
+    .dailyStock(3, false, false)
+    .map((r) => r.key + ':' + r.price)
+    .join('|');
+  return { same: a === b, diff: a !== c };
+});
+check('stok deterministik per hari & berganti tiap hari', tradePure.same && tradePure.diff, JSON.stringify(tradePure));
+
+// jalur dagang butuh Fen Outpost
+const routeNo = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  sc.state.gold = 500;
+  sc.state.flags.fenOutpost = false;
+  sc.state.flags.tradeRoute = false;
+  return { ok: sc.openTradeRoute(), gold: sc.state.gold, flag: !!sc.state.flags.tradeRoute };
+});
+check(
+  'jalur dagang ditolak sebelum Fen Outpost',
+  routeNo.ok === false && routeNo.gold === 500 && !routeNo.flag,
+  JSON.stringify(routeNo)
+);
+
+const routeOk = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const st = sc.state;
+  st.flags.fenOutpost = true;
+  st.gold = 500;
+  const g0 = st.gold;
+  const ok = sc.openTradeRoute();
+  const stock = sc.shopStock().map((r) => r.key);
+  return {
+    ok,
+    dGold: st.gold - g0,
+    flag: !!st.flags.tradeRoute,
+    hasAsh: stock.includes('ash_wood') && stock.includes('ash_ore'),
+  };
+});
+check(
+  'buka jalur dagang: -150g + stok Rank 2',
+  routeOk.ok === true && routeOk.dGold === -150 && routeOk.flag === true && routeOk.hasAsh === true,
+  JSON.stringify(routeOk)
+);
+
+// kontrak: serahkan barang → gold + XP, kontrak baru
+const order1 = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const st = sc.state;
+  const o = st.flags.order;
+  st.addItem(o.key, o.n + 2);
+  const g0 = st.gold,
+    xp0 = st.player.xp,
+    c0 = st.countItem(o.key);
+  const ok = sc.deliverOrder();
+  return {
+    key: o.key,
+    n: o.n,
+    ok,
+    dGold: st.gold - g0,
+    xpUp: st.player.xp !== xp0 || st.player.level > 1,
+    dItem: c0 - st.countItem(o.key),
+    next: st.flags.order && st.flags.order.key,
+  };
+});
+check(
+  'kontrak diserahkan: gold + XP, barang berkurang',
+  order1.ok === true && order1.dGold > 0 && order1.xpUp === true && order1.dItem === order1.n,
+  JSON.stringify(order1)
+);
+
+// malam: gerobak tutup, panel menolak
+const closed = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  sc.ui.closePanel('shop');
+  sc._setPeddlerOpen(false);
+  sc.ui.openShop();
+  return { open: !!sc.ui.panels.shop, visible: sc.peddler.visible };
+});
+await page.waitForTimeout(300);
+check(
+  'malam: gerobak tutup → panel shop ditolak',
+  closed.open === false && closed.visible === false,
+  JSON.stringify(closed)
+);
+await S(() => window.__game.scene.getScene('game')._setPeddlerOpen(true));
+await page.waitForTimeout(200);
+
 // 12) save & load
 const saveOk = await S(() => {
   const raw = localStorage.getItem('emberhollow_save_v1');

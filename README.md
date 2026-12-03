@@ -28,7 +28,7 @@ npm run smoke    # uji otomatis end-to-end (butuh Chromium; dev server harus hid
 | Slot equipment: Weapon · Armor · Charm · Axe · Pickaxe (drag untuk equip) | ✅ |
 | Senjata & mekanik serang: arc attack, crit, jangkauan & cooldown per senjata, dash (SHIFT) | ✅ |
 | Starter kit (50 gold, senjata, tunic, axe, pick, bread, potion, rope, seed, plank/stone/fiber) | ✅ |
-| Tutorial bertahap 20 langkah (muncul sesuai mekanik baru, ada checklist & tombol lewati) | ✅ |
+| Tutorial bertahap 21 langkah (muncul sesuai mekanik baru, ada checklist & tombol lewati) | ✅ |
 | Farming: bangun plot → bajak → tanam → tumbuh → panen | ✅ |
 | Looting: drop item + magnet pickup, drop dari musuh/pohon/batu | ✅ |
 | Rekrut villager (1 rumah = 1 penduduk), job, gift, bond ♥, pujian | ✅ |
@@ -49,10 +49,16 @@ npm run smoke    # uji otomatis end-to-end (butuh Chromium; dev server harus hid
 | Recipe Rank 2: Ashsteel Blade, Fenweave Cloak, Fen Tonic | ✅ |
 | **Fen Outpost** (waypoint): istirahat = HP penuh + save, lalu fast travel desa ↔ outpost | ✅ |
 | Tumbang di Fen → respawn di outpost (kalau sudah terbuka), bukan di desa | ✅ |
+| **PEDDLER MIRA** (M7): NPC pedagang + gerobak di plaza, beli/jual, stok berganti tiap hari | ✅ |
+| Harga dinamis (±10% per item per hari, deterministik) + markup beli, harga jual naik 12% kalau jalur dagang aktif | ✅ |
+| **Jalur dagang Ashen Fen** (150 gold, butuh Fen Outpost): stok Rank 2 masuk ke pedagang | ✅ |
+| **Kontrak kiriman** harian: bawa N barang → gold + XP, langsung diganti kontrak baru | ✅ |
+| Pedagang tutup gerobak saat malam, buka lagi saat fajar dengan stok & kontrak baru | ✅ |
 | Save/load localStorage (`emberhollow_save_v1`), autosave 30 detik | ✅ |
 
 GDD lengkap (5 region, merchant, dungeon rank tinggi) belum semua masuk slice ini — struktur datanya sudah
-disiapkan untuk ekspansi M7–M9. Milestone M4 (dungeon + boss + artifact) dan **M6 (region kedua: Ashen Fen) selesai**.
+disiapkan untuk ekspansi M8–M9. Milestone **M4** (dungeon + boss + artifact), **M6** (region kedua: Ashen Fen),
+dan **M7** (pedagang + jalur dagang + kontrak) **selesai**.
 
 ## Dungeon: Rootmaw Burrow
 
@@ -96,6 +102,27 @@ pilar waystone yang menyala.
 ![fen warden](shots/13-fen-warden.png)
 ![outpost](shots/14-outpost.png)
 
+## Dagang: Peddler Mira (M7)
+
+Peddler Mira mangkal di plaza (kanan Hearth Hall) dengan gerobak. `E` di dekatnya membuka panel dagang:
+
+- **BELI** — 7 barang dasar bergilir tiap hari (plank, potion, rope, gear, ingot, dst) + `Fen Reed` kalau outpost
+  sudah terbuka. Harga = `sell × 2.25 × gejolak(0.9–1.1)`, turun jadi `× 1.85` kalau jalur dagang aktif.
+  Stok tiap barang 2–7 dan **berkurang** saat kamu beli (reset tiap fajar).
+- **JUAL** — 9 barang paling berharga di tasmu, dibayar `sell × gejolak`, +12% kalau jalur dagang aktif.
+- **Jalur dagang** (150 gold, syarat: Fen Outpost terbuka) — kafilah Ashen Fen mulai masuk: Ashwood, Ash Iron
+  Ore, Fen Reed, Fen Tonic, Ashsteel Blade, Fenweave Cloak.
+- **Kontrak** — tiap hari satu permintaan (mis. 10 Wood Log → 48g + 37 XP). Bawa barangnya, tekan **Serahkan**;
+  kontrak baru langsung dibuat. Kontrak Fen (ash/reed/wisp) hanya muncul kalau outpost terbuka.
+- **Jam kerja**: malam gerobak ditutup (panel menolak), fajar berikutnya stok & kontrak baru + toast kafilah.
+
+Semua angka dagang ada di `src/trade.js` (fungsi murni, PRNG LCG yang di-seed hari) jadi stok & harga
+selalu sama untuk hari yang sama — enak buat dites dan tidak "gacha" tiap buka panel.
+
+![peddler](shots/15-peddler.png)
+![shop](shots/16-shop.png)
+![trade route](shots/17-trade-route.png)
+
 ## Kontrol
 
 | Tombol | Aksi |
@@ -104,7 +131,7 @@ pilar waystone yang menyala.
 | `SHIFT` | Dash |
 | Klik kiri | Serang / tebang / tambang / ambil loot / interaksi |
 | `SPASI` | Serang ke arah kursor |
-| `E` | Interaksi (villager, bangunan, Fen Outpost, prop dungeon, tangga/portal keluar) — kalau tidak ada target: buka inventaris |
+| `E` | Interaksi (villager, Peddler Mira, bangunan, Fen Outpost, prop dungeon, tangga/portal keluar) — kalau tidak ada target: buka inventaris |
 | `B` | Menu bangun |
 | Timur | Jalan ke timur lewat gerbang batu → Ashen Fen (Rank 2) |
 | `C` | Menu crafting (di dekat Workbench) |
@@ -125,12 +152,13 @@ src/
   tutorial.js        Mesin tutorial berbasis event/check
   entities.js        Player (gerak per-piksel), Enemy (AI, boss yield), Villager, Drop
   world.js           Gen tilemap 2 region (meadow/fen + ridge + gerbang), dekorasi, outpost, kabut, canPlace()
+  trade.js           Logika dagang murni: stok harian, harga dinamis, jalur dagang, kontrak (tanpa Phaser)
   dungeon.js         Generator murni: chunk ASCII kamar, layout lantai, loot peti (tanpa Phaser)
   dungeon-runtime.js Build/teardown tilemap dungeon, isi kamar, interaksi prop, boss gate
   ui.js              HUD, hotbar, panel (inv/equip/storage/craft/build/dialog/village/artifact), boss bar
   scenes/TitleScene.js  Judul, Lanjutkan/Hapus save, Cara Main
   scenes/GameScene.js   Game loop: combat, gathering, farming, siege, tame, save
-tools/smoke-test.mjs Uji otomatis headless (64 assertion: gerak, drag-equip, chop/mine, build, craft, farm, rekrut, dungeon, boss, artifact, region fen, outpost, save)
+tools/smoke-test.mjs Uji otomatis headless (74 assertion: gerak, drag-equip, chop/mine, build, craft, farm, rekrut, dungeon, boss, artifact, region fen, outpost, dagang, save)
 ```
 
 Catatan teknis penting:
@@ -138,3 +166,4 @@ Catatan teknis penting:
 - UI memakai `scrollFactor(0)`, jadi hit-test memakai koordinat layar; slot dihitung absolut lewat rantai container (`UI.slotAbs`).
 - Region ditentukan dari koordinat pixel (`regionIdAtPixel`), bukan dari scene terpisah — jadi perpindahan biome mulus tanpa loading.
 - Tileset sekarang 11 frame (grass, grass2, water, dirt, tilled, ash, marsh, ridge, ash2, marsh2) — indeks data = nomor frame.
+- Harga & stok dagang dihitung dari `(hari, key)` lewat PRNG LCG — bukan `Math.random()`, jadi panel tidak berubah-ubah saat di-refresh.

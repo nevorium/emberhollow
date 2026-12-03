@@ -384,6 +384,66 @@ function drawFenEnemies(scene) {
   });
 }
 
+// ---------- NPC pedagang & gerobak (M7) ----------
+function drawTrade(scene) {
+  tex(scene, 'npc_peddler', 26, 34, (c) => {
+    // gerobak mini di belakang? tidak — ini sprite manusia
+    R(c, 8, 4, 10, 9, '#e8b98a'); // kepala
+    R(c, 5, 1, 16, 4, '#8a5a2b'); // topi lebar
+    R(c, 7, 0, 12, 3, '#a06a34');
+    R(c, 8, 7, 2, 2, '#222');
+    R(c, 15, 7, 2, 2, '#222');
+    R(c, 11, 11, 4, 1, '#b5755a'); // senyum
+    // jubah pedagang
+    R(c, 7, 13, 12, 13, '#7a4a5a');
+    R(c, 7, 13, 3, 13, '#653c4a');
+    R(c, 16, 13, 3, 13, '#653c4a');
+    R(c, 8, 26, 10, 4, '#5a3542');
+    R(c, 8, 30, 4, 3, '#2c2438');
+    R(c, 14, 30, 4, 3, '#2c2438');
+    // selempang + tas
+    R(c, 7, 14, 12, 2, '#d8b25a');
+    R(c, 18, 18, 5, 6, '#8a6840');
+    R(c, 19, 19, 3, 2, '#c9a55a');
+    // tangan
+    R(c, 5, 16, 2, 8, '#e8b98a');
+    R(c, 19, 16, 2, 8, '#e8b98a');
+  });
+  tex(scene, 'b_cart', 48, 34, (c) => {
+    // kanopi
+    R(c, 4, 2, 40, 3, '#b88a4a');
+    R(c, 4, 2, 40, 1, '#d8ab68');
+    R(c, 6, 5, 2, 6, '#8a6840');
+    R(c, 40, 5, 2, 6, '#8a6840');
+    // bak gerobak
+    R(c, 5, 14, 38, 12, '#7a5230');
+    R(c, 5, 14, 38, 3, '#94663c');
+    for (let x = 9; x < 42; x += 8) R(c, x, 15, 1, 11, '#6b4423');
+    // peti-peti
+    R(c, 9, 7, 12, 7, '#a07a44');
+    R(c, 9, 7, 12, 2, '#c09a5c');
+    R(c, 24, 8, 10, 6, '#8f6c3c');
+    R(c, 26, 10, 6, 1, '#5e4520');
+    // roda
+    c.fillStyle = '#3a2a1c';
+    c.beginPath();
+    c.arc(14, 29, 5, 0, 7);
+    c.fill();
+    c.beginPath();
+    c.arc(35, 29, 5, 0, 7);
+    c.fill();
+    c.fillStyle = '#6b4a2c';
+    c.beginPath();
+    c.arc(14, 29, 2, 0, 7);
+    c.fill();
+    c.beginPath();
+    c.arc(35, 29, 2, 0, 7);
+    c.fill();
+    // tiang tarik
+    R(c, 42, 17, 6, 2, '#8a6840');
+  });
+}
+
 // ---------- karakter ----------
 function drawPlayer(scene) {
   tex(scene, 'player', 24, 32, (c) => {
@@ -1184,6 +1244,14 @@ const ICONS = {
     R(c, 4, 11, 9, 2, '#6b4530');
     R(c, 7, 13, 3, 3, '#4a3020');
   },
+  i_contract: (c) => {
+    R(c, 3, 2, 10, 12, '#e6dcc0');
+    R(c, 3, 2, 10, 2, '#c9bda0');
+    R(c, 5, 5, 6, 1, '#8a7f66');
+    R(c, 5, 8, 6, 1, '#8a7f66');
+    R(c, 5, 11, 4, 1, '#8a7f66');
+    R(c, 11, 10, 3, 3, '#c05a4a');
+  },
   i_cloak: (c) => {
     R(c, 4, 2, 8, 4, '#4a5a44');
     R(c, 3, 5, 10, 9, '#56654c');
@@ -1347,6 +1415,7 @@ export function makeTextures(scene) {
   drawNature(scene);
   drawFenNature(scene);
   drawFenEnemies(scene);
+  drawTrade(scene);
   drawBuildings(scene);
   drawDungeon(scene);
   drawIcons(scene);

@@ -18,8 +18,10 @@ import {
   DAY_LEN,
   REGIONS,
   regionIdAtPixel,
+  PEDDLER,
 } from './data.js';
 import { bondRank } from './entities.js';
+import { sellPrice } from './trade.js';
 import { sfx } from './sfx.js';
 import { xpNeeded } from './state.js';
 
@@ -1120,6 +1122,160 @@ export class UI {
       );
     }
     sfx.play('ui');
+  }
+
+  // ================= panel: SHOP (Peddler Mira, M7) =================
+  openShop() {
+    const sc = this.scene;
+    if (sc.peddlerOpen === false) {
+      this.toast('Peddler Mira sudah menutup gerobak. Kembali saat fajar.', C.bad);
+      return;
+    }
+    if (this.panels.shop) {
+      this.closePanel('shop');
+      return;
+    }
+    this.closeAllPanels();
+    const s = this.scene,
+      st = this.state;
+    const w = 680,
+      h = 424;
+    const cont = this._panel('shop', w, h, `${PEDDLER.name.toUpperCase()} — jalur dagang`);
+    const left = -w / 2 + 16,
+      colW = (w - 44) / 2,
+      right = 4;
+    const route = st.flags.tradeRoute
+      ? 'TERBUKA'
+      : st.flags.fenOutpost
+        ? 'belum (bisa dibuka)'
+        : 'belum (butuh Fen Outpost)';
+    const info = s.add
+      .text(
+        left,
+        -h / 2 + 40,
+        `Gold ${st.gold}g • Hari ${st.time.day} • Jalur dagang: ${route} • Kontrak selesai: ${st.flags.ordersDone || 0}`,
+        TXT(10, C.dim)
+      )
+      .setScrollFactor(0);
+    cont.add(info);
+    const hdr = (x, txt) => cont.add(s.add.text(x, -h / 2 + 62, txt, TXT(11, C.gold)).setScrollFactor(0));
+    hdr(left, 'BELI — stok hari ini');
+    hdr(right + w / 2 - colW, 'JUAL — barangmu');
+    // garis pemisah
+    const line = s.add.graphics();
+    line.lineStyle(1, C.border, 0.55);
+    line.lineBetween(right - 8, -h / 2 + 58, right - 8, h / 2 - 92);
+    cont.add(line);
+
+    const stock = sc.shopStock();
+    const rowH = 25;
+    stock.slice(0, 9).forEach((row, i) => {
+      const y = -h / 2 + 82 + i * rowH;
+      cont.add(s.add.image(left + 9, y + 8, ITEMS[row.key].icon).setScrollFactor(0));
+      cont.add(
+        s.add
+          .text(left + 22, y, `${ITEMS[row.key].name}`, TXT(10, st.gold >= row.price ? C.text : C.dim))
+          .setScrollFactor(0)
+      );
+      cont.add(s.add.text(left + 22, y + 12, `stok ${row.n}`, TXT(8, C.dim)).setScrollFactor(0));
+      cont.add(
+        s.add
+          .text(left + colW - 96, y + 2, `${row.price}g`, TXT(10, C.gold))
+          .setOrigin(1, 0)
+          .setScrollFactor(0)
+      );
+      cont.add(
+        this._button(left + colW - 52, y + 8, 52, 20, 'Beli', () => this.scene.buyShopRow(row.key), {
+          size: 9,
+          disabled: st.gold < row.price,
+        })
+      );
+    });
+
+    // jual: 9 barang paling berharga yang kamu punya
+    const sellables = Object.keys(ITEMS)
+      .filter((k) => ITEMS[k].sell > 0 && st.countItem(k) > 0)
+      .sort((a, b) => ITEMS[b].sell * st.countItem(b) - ITEMS[a].sell * st.countItem(a))
+      .slice(0, 9);
+    if (sellables.length === 0) {
+      cont.add(
+        s.add
+          .text(right + w / 2 - colW + 6, -h / 2 + 82, 'Belum ada barang yang bisa dijual.', TXT(10, C.dim))
+          .setScrollFactor(0)
+      );
+    }
+    sellables.forEach((key, i) => {
+      const y = -h / 2 + 82 + i * rowH;
+      const x0 = right + w / 2 - colW + 6;
+      const price = sellPrice(key, st.time.day, !!st.flags.tradeRoute);
+      cont.add(s.add.image(x0 + 9, y + 8, ITEMS[key].icon).setScrollFactor(0));
+      cont.add(s.add.text(x0 + 22, y, ITEMS[key].name, TXT(10, C.text)).setScrollFactor(0));
+      cont.add(s.add.text(x0 + 22, y + 12, `punya ${st.countItem(key)}`, TXT(8, C.dim)).setScrollFactor(0));
+      cont.add(
+        s.add
+          .text(x0 + colW - 96, y + 2, `+${price}g`, TXT(10, C.good))
+          .setOrigin(1, 0)
+          .setScrollFactor(0)
+      );
+      cont.add(this._button(x0 + colW - 52, y + 8, 52, 20, 'Jual', () => this.scene.sellShopRow(key), { size: 9 }));
+    });
+
+    // kontrak
+    const o = st.flags.order;
+    const boxY = h / 2 - 88;
+    const g = s.add.graphics();
+    rr(g, left, boxY, w - 32, 46, 6, C.slot, C.border, 1);
+    cont.add(g);
+    if (o) {
+      const have = st.countItem(o.key);
+      cont.add(
+        s.add
+          .text(
+            left + 10,
+            boxY + 6,
+            `KONTRAK HARI INI: bawa ${o.n}× ${ITEMS[o.key].name} → ${o.gold}g + ${o.xp} XP`,
+            TXT(10, C.gold)
+          )
+          .setScrollFactor(0)
+      );
+      cont.add(
+        s.add
+          .text(
+            left + 10,
+            boxY + 22,
+            have >= o.n ? `Siap diserahkan (kamu punya ${have}).` : `Kurang ${o.n - have} lagi (kamu punya ${have}).`,
+            TXT(9, have >= o.n ? C.good : C.dim)
+          )
+          .setScrollFactor(0)
+      );
+      cont.add(
+        this._button(w / 2 - 90, boxY + 23, 76, 20, 'Serahkan', () => this.scene.deliverShopOrder(), {
+          size: 9,
+          disabled: have < o.n,
+        })
+      );
+    }
+    // tombol bawah
+    const by = h / 2 - 26;
+    if (!st.flags.tradeRoute) {
+      const canRoute = !!st.flags.fenOutpost && st.gold >= 150;
+      cont.add(
+        this._button(left + 86, by, 172, 22, 'Buka Jalur Dagang (150g)', () => this.scene.buyTradeRoute(), {
+          size: 9,
+          disabled: !canRoute,
+        })
+      );
+    } else {
+      cont.add(
+        s.add
+          .text(left + 6, by - 6, 'Jalur dagang aktif: harga jual +12%, stok Rank 2 tersedia.', TXT(9, C.good))
+          .setScrollFactor(0)
+      );
+    }
+    cont.add(this._button(w / 2 - 60, by, 96, 22, 'Tutup (Esc)', () => this.closePanel('shop'), { size: 9 }));
+    sfx.play('ui');
+    this.scene.tutorialNotify('shop_opened');
+    this.refreshAll();
   }
 
   // ================= panel: TRAVEL (Fen Outpost) =================

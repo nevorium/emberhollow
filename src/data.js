@@ -869,6 +869,14 @@ export const JOBS = {
 
 export const GIFTS = ['bread', 'berry_jam', 'grilled_meat'];
 
+export const PEDDLER = {
+  name: 'Peddler Mira',
+  titles: [
+    'Kafilah dari Ashen Fen mampir! Stok baru, harga baru.',
+    'Barang Rank 2 datang dari outpost timur — asal jalurnya terbuka.',
+  ],
+};
+
 export const DIALOG = {
   talkM: [
     'Desa ini jadi hidup semenjak kamu datang.',
@@ -1021,6 +1029,12 @@ export const TUTORIAL = [
     event: 'outpost_used',
   },
   {
+    id: 'merchant',
+    title: 'Peddler & Jalur Dagang',
+    text: 'Peddler Mira mangkal di plaza dengan gerobaknya. Tekan E di dekatnya untuk berdagang: BELI (harga markup, stok berganti tiap hari) dan JUAL (barangmu dibeli gold). Kalau Fen Outpost sudah terbuka, buka JALUR DAGANG (150 gold) supaya dia mulai menjual barang Rank 2 dari Ashen Fen. Jangan lupa cek KONTRAK: bawa N barang, dibayar gold + XP.',
+    event: 'shop_opened',
+  },
+  {
     id: 'siege',
     title: 'Siege Malam & Tame Leader',
     text: 'Saat MALAM, raid datang dari tepi peta: banyak musuh + SLIME QUEEN (boss). Turunkan HP Queen sampai ≤15% (dia akan yield), lalu tekan T untuk OFFER PEACE — butuh Peace Offering Basket (craft dari Bread + Berry Jam + Cloth). Jika sukses, Queen jadi penduduk (Gel Gardener)!',
@@ -1038,6 +1052,7 @@ export const HELP_TEXT = [
   ['Shift', 'Dash / hindar (i-frames singkat)'],
   ['T', 'Offer Peace saat siege leader yield (butuh Peace Offering Basket)'],
   ['Timur', 'Gerbang batu → Ashen Fen (Rank 2): rawa bikin lambat'],
+  ['Peddler', 'E di dekat Peddler Mira: beli/jual, jalur dagang, kontrak'],
   ['Esc', 'Tutup panel / menu pause (simpan & keluar)'],
   ['Seret item', 'Pindah antar slot inventaris, hotbar, storage, equipment'],
   ['Klik 2x item', 'Equip (senjata/armor/charm/tool) atau makan (makanan)'],

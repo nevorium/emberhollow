@@ -1,4 +1,7 @@
-# 🔥 EMBERHOLLOW — Vertical Slice (Phaser 3 + Vite)
+# EMBERHOLLOW — Vertical Slice (Phaser 3 + Vite)
+
+![title](shots/01-title.png)
+![gameplay](shots/02-game.png)
 
 Web game top-down pixel-art: eksplorasi padang **Greenmeadow Vale**, bangun desa, lawan siege malam,
 dan rekrut pemimpin monster jadi penduduk. Dibuat dengan **Phaser 3** (bukan grid-locked: gerak bebas per-piksel di atas tile map).

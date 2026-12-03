@@ -15,9 +15,13 @@ function tex(scene, key, w, h, draw) {
 
 const R = (c, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
 
-// ---------- tileset: 5 tile @32px dalam 1 canvas 160x32 ----------
+// ---------- tileset: 6 slot @32px (slot 0 kosong karena index 0 = tile kosong di Phaser) ----------
+// Penting: data tilemap memakai index 1..5 (GID), jadi frame harus digeser satu slot.
 function drawTiles(scene) {
-  tex(scene, 'tiles', TILE * 5, TILE, (c) => {
+  tex(scene, 'tiles', TILE * 6, TILE, (c) => {
+    R(c, 0, 0, 32, 32, '#4f9b47'); // slot 0 (tidak dipakai, hanya placeholder)
+    c.save();
+    c.translate(TILE, 0); // semua tile bergeser +1 slot → GID N = frame N
     // 0 grass
     R(c, 0, 0, 32, 32, '#4f9b47');
     const g1 = [[3,5],[12,3],[22,9],[7,18],[18,22],[27,15],[5,28],[24,27],[14,12],[29,4]];
@@ -38,6 +42,7 @@ function drawTiles(scene) {
     R(c, 128, 0, 32, 32, '#6b4c2e');
     for (let y = 3; y < 32; y += 6) R(c, 128, y, 32, 2, '#59401f');
     for (let x = 4; x < 32; x += 8) R(c, 128 + x, 0, 2, 32, '#5f4526');
+    c.restore();
   });
 }
 

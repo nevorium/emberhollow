@@ -55,16 +55,17 @@ export function buildWorld(scene, state) {
 
   const destroyed = new Set(state.destroyed);
   let oid = 0;
-  const inPlaza = (x, y) => Math.hypot(x - cx, y - cy) < 9;
+  const inPlaza = (x, y) => Math.hypot(x - cx, y - cy) < 7.5;
   const onPath = (x, y) => Math.abs(y - cy) <= 2 || Math.abs(x - cx) <= 2;
 
   const tryPlace = (tx, ty, fn) => {
     if (tx < 3 || ty < 3 || tx >= MAP_W - 3 || ty >= MAP_H - 3) return;
     if (grid[ty][tx] === GID.WATER || inPlaza(tx, ty) || onPath(tx, ty)) return;
+    if (grid[ty] && grid[ty][tx] === GID.DIRT) return;
     fn(tx, ty);
   };
 
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 420; i++) {
     const tx = 3 + Math.floor(Math.random() * (MAP_W - 6));
     const ty = 3 + Math.floor(Math.random() * (MAP_H - 6));
     tryPlace(tx, ty, () => {
@@ -76,7 +77,7 @@ export function buildWorld(scene, state) {
       t.refreshBody();
     });
   }
-  for (let i = 0; i < 55; i++) {
+  for (let i = 0; i < 120; i++) {
     const tx = 3 + Math.floor(Math.random() * (MAP_W - 6));
     const ty = 3 + Math.floor(Math.random() * (MAP_H - 6));
     tryPlace(tx, ty, () => {
@@ -88,7 +89,7 @@ export function buildWorld(scene, state) {
       r.refreshBody();
     });
   }
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 110; i++) {
     const tx = 3 + Math.floor(Math.random() * (MAP_W - 6));
     const ty = 3 + Math.floor(Math.random() * (MAP_H - 6));
     tryPlace(tx, ty, () => {

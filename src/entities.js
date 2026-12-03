@@ -8,7 +8,7 @@ import { sfx } from './sfx.js';
 export const BOND_THRESHOLDS = [0, 100, 300, 600, 1000];
 export function bondRank(xp) {
   let r = 1;
-  for (const t of BOND_THRESHOLDS) if (xp >= t) r++;
+  for (let i = 1; i < BOND_THRESHOLDS.length; i++) if (xp >= BOND_THRESHOLDS[i]) r = i + 1;
   return Math.min(5, r);
 }
 

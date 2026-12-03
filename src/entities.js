@@ -34,13 +34,19 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   moveVector() {
-    let x = 0, y = 0;
-    const k = this.keys, c = this.cursors;
+    let x = 0,
+      y = 0;
+    const k = this.keys,
+      c = this.cursors;
     if (k.A.isDown || c.left.isDown) x -= 1;
     if (k.D.isDown || c.right.isDown) x += 1;
     if (k.W.isDown || c.up.isDown) y -= 1;
     if (k.S.isDown || c.down.isDown) y += 1;
-    if (x !== 0 && y !== 0) { const inv = 1 / Math.SQRT2; x *= inv; y *= inv; }
+    if (x !== 0 && y !== 0) {
+      const inv = 1 / Math.SQRT2;
+      x *= inv;
+      y *= inv;
+    }
     return { x, y };
   }
 
@@ -56,12 +62,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.lastDir = { x: mv.x, y: mv.y };
       }
     }
-    if (mv.x < 0) this.setFlipX(true); else if (mv.x > 0) this.setFlipX(false);
+    if (mv.x < 0) this.setFlipX(true);
+    else if (mv.x > 0) this.setFlipX(false);
     // regen dari charm (di luar combat kasar: selalu jalan, kecil)
     const st = this.scene.state;
     const s = st.getStats(time / 1000);
     if (s.regen > 0 && st.player.hp < st.player.maxHp) {
-      st.player.hp = Math.min(st.player.maxHp, st.player.hp + (st.player.maxHp * s.regen / 100) * dt);
+      st.player.hp = Math.min(st.player.maxHp, st.player.hp + ((st.player.maxHp * s.regen) / 100) * dt);
     }
   }
 
@@ -109,11 +116,18 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (this.hp <= 0) return false;
     this.hp -= dmg;
     this.setTintFill(0xffffff);
-    this.scene.time.delayedCall(70, () => { if (this.active) this.clearTint(); });
+    this.scene.time.delayedCall(70, () => {
+      if (this.active) this.clearTint();
+    });
     const ang = Math.atan2(this.y - fromY, this.x - fromX);
     this.setVelocity(Math.cos(ang) * (crit ? 320 : 220), Math.sin(ang) * (crit ? 320 : 220));
-    this.scene.time.delayedCall(120, () => { if (this.active && !this.def.boss) this.setVelocity(0, 0); });
-    if (this.hp <= 0) { this.die(); return true; }
+    this.scene.time.delayedCall(120, () => {
+      if (this.active && !this.def.boss) this.setVelocity(0, 0);
+    });
+    if (this.hp <= 0) {
+      this.die();
+      return true;
+    }
     return false;
   }
 
@@ -141,29 +155,40 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       this.bar.fillRect(this.x - w / 2 + 1, this.y - this.displayHeight / 2 - 9, (w - 2) * ratio, 3);
     }
 
-    if (this.yielded) { this.setVelocity(0, 0); return; }
+    if (this.yielded) {
+      this.setVelocity(0, 0);
+      return;
+    }
 
     if (this.type === 'slime') {
       if (time >= this.nextAct && dist < 420) {
         this.nextAct = time + 750 + Math.random() * 350;
         const ang = Math.atan2(p.y - this.y, p.x - this.x);
         scene.tweens.add({
-          targets: this, x: this.x + Math.cos(ang) * 34, y: this.y + Math.sin(ang) * 34,
-          duration: 260, ease: 'Quad.out',
+          targets: this,
+          x: this.x + Math.cos(ang) * 34,
+          y: this.y + Math.sin(ang) * 34,
+          duration: 260,
+          ease: 'Quad.out',
         });
       }
     } else if (this.type === 'boar') {
       if (this.state === 'wander' || this.state === 'chase') {
-        if (dist < 260) { this.state = 'tele'; this.stateUntil = time + 480; this.setTint(0xff8866); }
-        else this.setVelocity((p.x > this.x ? 1 : -1) * this.def.speed * 0.4, 0);
+        if (dist < 260) {
+          this.state = 'tele';
+          this.stateUntil = time + 480;
+          this.setTint(0xff8866);
+        } else this.setVelocity((p.x > this.x ? 1 : -1) * this.def.speed * 0.4, 0);
       }
       if (this.state === 'tele' && time >= this.stateUntil) {
         this.clearTint();
-        this.state = 'charge'; this.stateUntil = time + 420;
+        this.state = 'charge';
+        this.stateUntil = time + 420;
         const ang = Math.atan2(p.y - this.y, p.x - this.x);
         this.setVelocity(Math.cos(ang) * 340, Math.sin(ang) * 340);
       } else if (this.state === 'charge' && time >= this.stateUntil) {
-        this.state = 'rest'; this.stateUntil = time + 900;
+        this.state = 'rest';
+        this.stateUntil = time + 900;
         this.setVelocity(0, 0);
       } else if (this.state === 'rest' && time >= this.stateUntil) {
         this.state = 'wander';
@@ -200,13 +225,20 @@ export class Villager extends Phaser.GameObjects.Sprite {
     scene.add.existing(this);
     this.setDepth(6);
     this.d = data;
-    this.nameText = scene.add.text(0, -26, data.name, {
-      fontFamily: 'monospace', fontSize: '10px', color: '#fff',
-      stroke: '#000', strokeThickness: 3,
-    }).setOrigin(0.5).setDepth(8);
+    this.nameText = scene.add
+      .text(0, -26, data.name, {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        color: '#fff',
+        stroke: '#000',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5)
+      .setDepth(8);
     this.hearts = scene.add.container(0, -38).setDepth(8);
     this.wanderT = 0;
-    this.tx = data.x; this.ty = data.y;
+    this.tx = data.x;
+    this.ty = data.y;
     this.jobT = 3000;
     this.refreshHearts();
   }
@@ -221,7 +253,11 @@ export class Villager extends Phaser.GameObjects.Sprite {
     }
   }
 
-  setPos(x, y) { this.setPosition(x, y); this.nameText.setPosition(x, y - 26); this.hearts.setPosition(x, y - 38); }
+  setPos(x, y) {
+    this.setPosition(x, y);
+    this.nameText.setPosition(x, y - 26);
+    this.hearts.setPosition(x, y - 38);
+  }
 
   update(time, delta) {
     const scene = this.scene;
@@ -232,7 +268,8 @@ export class Villager extends Phaser.GameObjects.Sprite {
         this.wanderT = 2500 + Math.random() * 3000;
         const a = Math.random() * Math.PI * 2;
         const r = 40 + Math.random() * 110;
-        const cx = scene.hearth.x, cy = scene.hearth.y;
+        const cx = scene.hearth.x,
+          cy = scene.hearth.y;
         this.tx = Phaser.Math.Clamp(cx + Math.cos(a) * r, 40, scene.worldW - 40);
         this.ty = Phaser.Math.Clamp(cy + Math.sin(a) * r, 40, scene.worldH - 40);
         scene.tweens.add({ targets: this, x: this.tx, y: this.ty, duration: 2200, ease: 'Sine.inOut' });
@@ -255,7 +292,8 @@ export class Drop extends Phaser.GameObjects.Image {
     super(scene, x, y, ITEMS[key].icon);
     scene.add.existing(this);
     this.setDepth(3);
-    this.key = key; this.n = n;
+    this.key = key;
+    this.n = n;
     this.setScale(1.6);
     scene.tweens.add({ targets: this, y: y - 5, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
   }

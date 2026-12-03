@@ -7,36 +7,43 @@ import { ITEMS, INV_SLOTS, HOTBAR_SLOTS, STORAGE_SLOTS, FISTS, DAY_LEN, PHASES }
 
 const SAVE_KEY = 'emberhollow_save_v1';
 
-export function xpNeeded(level) { return Math.round(30 * Math.pow(level, 1.5)); }
+export function xpNeeded(level) {
+  return Math.round(30 * Math.pow(level, 1.5));
+}
 
 export class GameState {
   constructor() {
-    this.inv = Array(INV_SLOTS).fill(null);       // {key, n}
+    this.inv = Array(INV_SLOTS).fill(null); // {key, n}
     this.hotbar = Array(HOTBAR_SLOTS).fill(null);
     this.storage = Array(STORAGE_SLOTS).fill(null); // storehouse
     this.equipment = { weapon: null, armor: null, charm: null, axe: null, pick: null };
     this.gold = 0;
     this.player = { x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, baseAtk: 0, baseDef: 0 };
     this.buffs = []; // {atkPct, until}
-    this.buildings = [];  // {id, type, tx, ty, crop?}
-    this.villagers = [];  // lihat entities.js
-    this.destroyed = [];  // id obstacle yang sudah hancur
+    this.buildings = []; // {id, type, tx, ty, crop?}
+    this.villagers = []; // lihat entities.js
+    this.destroyed = []; // id obstacle yang sudah hancur
     this.time = { day: 1, t: 20 }; // mulai pagi
     this.siegeCount = 0;
     this.grudge = 0;
     this.tutorialStep = 0;
     this.selectedSlot = 0;
-    this.flags = {};      // progress tutorial / event (moved, hotbarSwitches, dst.)
+    this.flags = {}; // progress tutorial / event (moved, hotbarSwitches, dst.)
     this.stats = { kills: 0, crafted: 0, harvested: 0 };
   }
 
   // ---------- inventory helpers ----------
-  static maxStack(key) { return ITEMS[key].stack ?? 1; }
+  static maxStack(key) {
+    return ITEMS[key].stack ?? 1;
+  }
 
   countItem(key) {
     let n = 0;
     for (const s of [...this.inv, ...this.hotbar, ...this.storage]) if (s && s.key === key) n += s.n;
-    for (const k of Object.keys(this.equipment)) { const e = this.equipment[k]; if (e && e.key === key) n += 1; }
+    for (const k of Object.keys(this.equipment)) {
+      const e = this.equipment[k];
+      if (e && e.key === key) n += 1;
+    }
     return n;
   }
 
@@ -52,14 +59,16 @@ export class GameState {
         if (left <= 0) break;
         if (s && s.key === key && s.n < max) {
           const add = Math.min(max - s.n, left);
-          s.n += add; left -= add;
+          s.n += add;
+          left -= add;
         }
       }
       // slot kosong
       for (let i = 0; i < c.length && left > 0; i++) {
         if (!c[i]) {
           const add = Math.min(max, left);
-          c[i] = { key, n: add }; left -= add;
+          c[i] = { key, n: add };
+          left -= add;
         }
       }
     }
@@ -74,7 +83,8 @@ export class GameState {
         const s = c[i];
         if (s && s.key === key) {
           const take = Math.min(s.n, left);
-          s.n -= take; left -= take;
+          s.n -= take;
+          left -= take;
           if (s.n <= 0) c[i] = null;
         }
       }
@@ -83,8 +93,12 @@ export class GameState {
     return n - left;
   }
 
-  hasItems(cost) { return Object.entries(cost).every(([k, v]) => this.countItem(k) >= v); }
-  payCost(cost) { for (const [k, v] of Object.entries(cost)) this.removeItem(k, v); }
+  hasItems(cost) {
+    return Object.entries(cost).every(([k, v]) => this.countItem(k) >= v);
+  }
+  payCost(cost) {
+    for (const [k, v] of Object.entries(cost)) this.removeItem(k, v);
+  }
 
   // ---------- equipment & statistik ----------
   getStats(now = 0) {
@@ -126,24 +140,49 @@ export class GameState {
     for (const p of PHASES) if (this.time.t < p.until) return p;
     return PHASES[PHASES.length - 1];
   }
-  advanceTime(dt) { this.time.t += dt; if (this.time.t >= DAY_LEN) { this.time.t -= DAY_LEN; this.time.day++; } }
+  advanceTime(dt) {
+    this.time.t += dt;
+    if (this.time.t >= DAY_LEN) {
+      this.time.t -= DAY_LEN;
+      this.time.day++;
+    }
+  }
 
   // ---------- rumah / kapasitas ----------
-  houseCapacity() { return this.buildings.filter((b) => b.type === 'hut').length; }
-  residentCount() { return this.villagers.filter((v) => v.recruited).length; }
-  hasStorehouse() { return this.buildings.some((b) => b.type === 'storehouse'); }
-  hasWorkbench() { return this.buildings.some((b) => b.type === 'workbench'); }
+  houseCapacity() {
+    return this.buildings.filter((b) => b.type === 'hut').length;
+  }
+  residentCount() {
+    return this.villagers.filter((v) => v.recruited).length;
+  }
+  hasStorehouse() {
+    return this.buildings.some((b) => b.type === 'storehouse');
+  }
+  hasWorkbench() {
+    return this.buildings.some((b) => b.type === 'workbench');
+  }
 
   // ---------- save / load ----------
   serialize() {
     return JSON.stringify({
       v: 1,
-      inv: this.inv, hotbar: this.hotbar, storage: this.storage,
-      equipment: this.equipment, gold: this.gold, player: this.player, buffs: this.buffs,
-      buildings: this.buildings, villagers: this.villagers, destroyed: this.destroyed,
-      time: this.time, siegeCount: this.siegeCount, grudge: this.grudge,
-      tutorialStep: this.tutorialStep, selectedSlot: this.selectedSlot,
-      flags: this.flags, stats: this.stats,
+      inv: this.inv,
+      hotbar: this.hotbar,
+      storage: this.storage,
+      equipment: this.equipment,
+      gold: this.gold,
+      player: this.player,
+      buffs: this.buffs,
+      buildings: this.buildings,
+      villagers: this.villagers,
+      destroyed: this.destroyed,
+      time: this.time,
+      siegeCount: this.siegeCount,
+      grudge: this.grudge,
+      tutorialStep: this.tutorialStep,
+      selectedSlot: this.selectedSlot,
+      flags: this.flags,
+      stats: this.stats,
     });
   }
 
@@ -152,30 +191,60 @@ export class GameState {
       const d = JSON.parse(json);
       if (!d || d.v !== 1) return false;
       Object.assign(this, {
-        inv: d.inv, hotbar: d.hotbar, storage: d.storage, equipment: d.equipment,
-        gold: d.gold, player: d.player, buffs: d.buffs || [], buildings: d.buildings,
-        villagers: d.villagers, destroyed: d.destroyed || [], time: d.time,
-        siegeCount: d.siegeCount, grudge: d.grudge || 0, tutorialStep: d.tutorialStep || 0,
-        selectedSlot: d.selectedSlot || 0, flags: d.flags || {}, stats: d.stats || { kills: 0, crafted: 0, harvested: 0 },
+        inv: d.inv,
+        hotbar: d.hotbar,
+        storage: d.storage,
+        equipment: d.equipment,
+        gold: d.gold,
+        player: d.player,
+        buffs: d.buffs || [],
+        buildings: d.buildings,
+        villagers: d.villagers,
+        destroyed: d.destroyed || [],
+        time: d.time,
+        siegeCount: d.siegeCount,
+        grudge: d.grudge || 0,
+        tutorialStep: d.tutorialStep || 0,
+        selectedSlot: d.selectedSlot || 0,
+        flags: d.flags || {},
+        stats: d.stats || { kills: 0, crafted: 0, harvested: 0 },
       });
       return true;
-    } catch (e) { return false; }
+    } catch (e) {
+      return false;
+    }
   }
 }
 
 export function saveGame(state) {
-  try { localStorage.setItem(SAVE_KEY, state.serialize()); return true; } catch (e) { return false; }
+  try {
+    localStorage.setItem(SAVE_KEY, state.serialize());
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 export function loadSave() {
-  try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; }
+  try {
+    return localStorage.getItem(SAVE_KEY);
+  } catch (e) {
+    return null;
+  }
 }
-export function hasSave() { return !!loadSave(); }
-export function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+export function hasSave() {
+  return !!loadSave();
+}
+export function clearSave() {
+  try {
+    localStorage.removeItem(SAVE_KEY);
+  } catch (e) {}
+}
 
 // ---------- starter kit (GDD §18) ----------
 export function applyStarterKit(st) {
   st.gold = 50;
-  st.player.maxHp = 100; st.player.hp = 100;
+  st.player.maxHp = 100;
+  st.player.hp = 100;
   // item awal masuk inventaris
   st.addItem('plank', 20);
   st.addItem('stone', 10);
@@ -201,8 +270,17 @@ export function applyStarterKit(st) {
     let left = n;
     for (let i = 0; i < st.inv.length && left > 0; i++) {
       const s = st.inv[i];
-      if (s && s.key === key) { const t = Math.min(s.n, left); s.n -= t; left -= t; if (s.n <= 0) st.inv[i] = null; }
+      if (s && s.key === key) {
+        const t = Math.min(s.n, left);
+        s.n -= t;
+        left -= t;
+        if (s.n <= 0) st.inv[i] = null;
+      }
     }
   };
-  moveOut('bread', 3); moveOut('minor_potion', 2); moveOut('rope', 2); moveOut('wheat_seed', 4); moveOut('berry', 5);
+  moveOut('bread', 3);
+  moveOut('minor_potion', 2);
+  moveOut('rope', 2);
+  moveOut('wheat_seed', 4);
+  moveOut('berry', 5);
 }

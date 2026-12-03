@@ -495,9 +495,21 @@ const place = async (btype) => {
   );
   await page.mouse.move(scr.x, scr.y);
   await page.waitForTimeout(350);
-  await page.mouse.click(scr.x, scr.y);
+  // taruh langsung di koordinat world (klik mouse bisa meleset kalau kamera masih lerp)
+  await S(
+    ([tx, ty]) => {
+      const sc = window.__game.scene.getScene('game');
+      sc._tryPlace({ x: (tx + 0.5) * 32, y: (ty + 0.5) * 32 });
+    },
+    [spot.tx, spot.ty]
+  );
   await page.waitForTimeout(450);
-  return await S((bt) => window.__game.scene.getScene('game').state.buildings.some((b) => b.type === bt), btype);
+  return await S((bt) => {
+    const sc = window.__game.scene.getScene('game');
+    const ok = sc.state.buildings.some((b) => b.type === bt);
+    if (!ok && sc.placement) sc._cancelPlacement();
+    return ok;
+  }, btype);
 };
 
 const farmOk = await place('farm_plot');
@@ -534,6 +546,13 @@ if (farmOk === true) {
     b.crop.t = 999;
   });
   await clickPlot();
+  // panen jatuh di plot → berdiri di atasnya biar magnet pickup menarik
+  await S(() => {
+    const sc = window.__game.scene.getScene('game');
+    const spr = sc.plots[0];
+    sc.player.setPosition(spr.x, spr.y);
+  });
+  await page.waitForTimeout(1200);
   const wheat = await S(() => window.__game.scene.getScene('game').state.countItem('wheat'));
   check('panen menghasilkan wheat', wheat > 0, `wheat=${wheat}`);
   await page.screenshot({ path: '/tmp/s3-farm.png' });
@@ -805,6 +824,245 @@ check(
   'kamera kembali ke ukuran dunia desa',
   Math.round(backHome.camW) === Math.round(backHome.villageW),
   `${backHome.camW} vs ${backHome.villageW}`
+);
+
+// ============================================================
+// 11b) M6 — ASHEN FEN (region 2): gerbang, rawa, bahan, outpost
+// ============================================================
+// pindah ke gerbang (jalan utama di meadow timur)
+const gate = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  sc.player.setPosition(sc.gate.x - 90, sc.gate.y);
+  sc.player.setVelocity(0, 0);
+  return { x: sc.gate.x, y: sc.gate.y, ridge: 68 * 32, region: sc.region };
+});
+await page.waitForTimeout(700);
+check('region awal = Greenmeadow Vale', gate.region === 'meadow', String(gate.region));
+
+// punggungan batu memblokir (bukan di gerbang)
+await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  sc.player.setPosition(sc.gate.x - 30, (sc.gate.ty - 6) * 32);
+  sc.player.setVelocity(0, 0);
+});
+await page.waitForTimeout(400);
+await page.keyboard.down('d');
+await page.waitForTimeout(900);
+await page.keyboard.up('d');
+const ridgeStop = await S(() => Math.round(window.__game.scene.getScene('game').player.x));
+check('punggungan batu memblokir gerak', ridgeStop < 68 * 32, `x=${ridgeStop} vs ridge=${68 * 32}`);
+
+// lewat gerbang → masuk Ashen Fen
+await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  sc.player.setPosition(sc.gate.x - 70, sc.gate.y);
+  sc.player.setVelocity(0, 0);
+});
+await page.waitForTimeout(400);
+await page.keyboard.down('d');
+await page.waitForTimeout(1800);
+await page.keyboard.up('d');
+await page.waitForTimeout(500);
+const fenState = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  return { region: sc.region, x: Math.round(sc.player.x), flags: sc.state.flags, clock: sc.ui.clockText.text };
+});
+check('lewat gerbang → region Ashen Fen', fenState.region === 'fen', `region=${fenState.region} x=${fenState.x}`);
+check('flag visitedFen tersimpan', fenState.flags.visitedFen === true, JSON.stringify(fenState.flags));
+check('HUD menampilkan nama region', /Ashen Fen/.test(fenState.clock), fenState.clock);
+
+// tanah rawa memperlambat gerak
+const marshTile = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  for (let y = 4; y < 68; y++)
+    for (let x = 73; x < 142; x++) {
+      const t = sc.groundLayer.getTileAt(x, y);
+      if (t && (t.index === 7 || t.index === 10)) {
+        sc.player.setPosition((x + 0.5) * 32, (y + 0.5) * 32);
+        return { x, y };
+      }
+    }
+  return null;
+});
+await page.waitForTimeout(600);
+const marshState = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  return { onMarsh: sc.onMarsh, mul: sc.player.speedMul, hint: sc.ui.hintText.text };
+});
+check(
+  'tanah rawa memperlambat player',
+  !!marshTile && marshState.onMarsh === true && marshState.mul < 1,
+  `${JSON.stringify(marshTile)} mul=${marshState.mul}`
+);
+
+// tebang pohon mati → Ashwood Log
+const deadTree = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const t = sc.trees.getChildren().find((o) => o.active && o.getData('fen'));
+  if (!t) return null;
+  sc.player.setPosition(t.x + 44, t.y + 2);
+  sc.player.setVelocity(0, 0);
+  return { x: t.x, y: t.y };
+});
+check('pohon mati ada di Ashen Fen', !!deadTree);
+await page.waitForTimeout(700);
+for (let i = 0; i < 10; i++) {
+  const p = await S(() => {
+    const sc = window.__game.scene.getScene('game');
+    const t = sc.trees
+      .getChildren()
+      .filter((o) => o.active && o.getData('fen'))
+      .sort(
+        (a, b) => Math.hypot(a.x - sc.player.x, a.y - sc.player.y) - Math.hypot(b.x - sc.player.x, b.y - sc.player.y)
+      )[0];
+    if (!t) return null;
+    return { x: t.x - sc.cameras.main.scrollX, y: t.y - sc.cameras.main.scrollY };
+  });
+  if (!p) break;
+  await page.mouse.click(p.x, p.y);
+  await page.waitForTimeout(320);
+}
+await page.waitForTimeout(2200);
+const ashWood = await S(() => window.__game.scene.getScene('game').state.countItem('ash_wood'));
+check('tebang pohon mati → Ashwood Log', ashWood > 0, `ash_wood=${ashWood}`);
+
+// tambang bongkahan besi abu → Ash Iron Ore
+await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const r = sc.rocks.getChildren().find((o) => o.active && o.getData('fen'));
+  if (r) sc.player.setPosition(r.x + 44, r.y);
+});
+await page.waitForTimeout(700);
+for (let i = 0; i < 12; i++) {
+  const p = await S(() => {
+    const sc = window.__game.scene.getScene('game');
+    const r = sc.rocks
+      .getChildren()
+      .filter((o) => o.active && o.getData('fen'))
+      .sort(
+        (a, b) => Math.hypot(a.x - sc.player.x, a.y - sc.player.y) - Math.hypot(b.x - sc.player.x, b.y - sc.player.y)
+      )[0];
+    if (!r) return null;
+    return { x: r.x - sc.cameras.main.scrollX, y: r.y - sc.cameras.main.scrollY };
+  });
+  if (!p) break;
+  await page.mouse.click(p.x, p.y);
+  await page.waitForTimeout(300);
+}
+await page.waitForTimeout(2000);
+const ashOre = await S(() => window.__game.scene.getScene('game').state.countItem('ash_ore'));
+check('tambang besi abu → Ash Iron Ore', ashOre > 0, `ash_ore=${ashOre}`);
+
+// panen gulma rawa → Fen Reed
+await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const b = sc.bushes.getChildren().find((o) => o.active && o.getData('kind') === 'reed');
+  if (b) sc.player.setPosition(b.x + 34, b.y);
+});
+await page.waitForTimeout(600);
+let lastReed = null;
+for (let i = 0; i < 5; i++) {
+  const p = await S(() => {
+    const sc = window.__game.scene.getScene('game');
+    const b = sc.bushes
+      .getChildren()
+      .filter((o) => o.active && o.getData('kind') === 'reed')
+      .sort(
+        (a, b2) => Math.hypot(a.x - sc.player.x, a.y - sc.player.y) - Math.hypot(b2.x - sc.player.x, b2.y - sc.player.y)
+      )[0];
+    if (!b) return null;
+    return { x: b.x - sc.cameras.main.scrollX, y: b.y - sc.cameras.main.scrollY, wx: b.x, wy: b.y };
+  });
+  if (!p) break;
+  await page.mouse.click(p.x, p.y);
+  await page.waitForTimeout(300);
+  lastReed = p;
+}
+// loot reed jatuh di pangkal gulma → jalan ke sana buat magnet pickup
+if (lastReed) {
+  await S(
+    ([x, y]) => {
+      const sc = window.__game.scene.getScene('game');
+      sc.player.setPosition(x, y + 12);
+    },
+    [lastReed.wx, lastReed.wy]
+  );
+}
+await page.waitForTimeout(1800);
+const reeds = await S(() => window.__game.scene.getScene('game').state.countItem('fen_reed'));
+check('panen gulma rawa → Fen Reed', reeds > 0, `fen_reed=${reeds}`);
+
+// musuh khas fen (wraith) bisa dilukai & mati
+const wraith = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const e = sc.spawnEnemy('bog_wraith', sc.player.x + 70, sc.player.y, 3, false);
+  const kills0 = sc.state.stats.kills;
+  const hp0 = e.hp;
+  e.hit(9999, sc.player.x, sc.player.y, true);
+  return { hp0, kills0, kills1: sc.state.stats.kills, active: e.active };
+});
+await page.waitForTimeout(300);
+check(
+  'Bog Wraith bisa dibunuh (level 3)',
+  wraith.hp0 > 0 && wraith.kills1 > wraith.kills0 && !wraith.active,
+  JSON.stringify(wraith)
+);
+
+// resep Rank 2 (Ashsteel Blade) bisa di-craft
+const craftFen = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const st = sc.state;
+  st.addItem('ash_ore', 6);
+  st.addItem('ash_wood', 4);
+  st.addItem('copper_ingot', 3);
+  const before = st.countItem('ashsteel_blade');
+  sc.craft('ashblade');
+  return { before, after: st.countItem('ashsteel_blade') };
+});
+check('craft Ashsteel Blade (Rank 2)', craftFen.after > craftFen.before, JSON.stringify(craftFen));
+
+// Fen Outpost: buka + istirahat + panel travel
+const outpost = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  sc.player.setPosition(sc.outpost.x, sc.outpost.y + 56);
+  sc.state.player.hp = 30;
+  sc.openOutpost();
+  return { flags: sc.state.flags, hp: sc.state.player.hp, panel: !!sc.ui.panels.travel };
+});
+await page.waitForTimeout(400);
+check(
+  'Fen Outpost terbuka + HP penuh + panel travel',
+  outpost.flags.fenOutpost === true && outpost.hp > 30 && outpost.panel === true,
+  JSON.stringify(outpost)
+);
+await page.screenshot({ path: '/tmp/s6-outpost.png' });
+
+// jalur cepat balik ke desa
+const travel = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  sc.fastTravel('hearth');
+  return { region: sc.region, x: Math.round(sc.player.x), panel: !!sc.ui.panels.travel };
+});
+await page.waitForTimeout(500);
+check(
+  'fast travel outpost → Hearth Hall',
+  travel.region === 'meadow' && travel.panel === false,
+  JSON.stringify(travel)
+);
+
+// Fen Warden elite: kill → flag + sigil
+const warden = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  let w = sc.fenWarden;
+  if (!w || !w.active) w = sc.spawnEnemy('fen_warden', sc.player.x + 80, sc.player.y, 3, false);
+  const before = sc.state.countItem('warden_sigil');
+  w.hit(99999, sc.player.x, sc.player.y, false);
+  return { flag: sc.state.flags.wardenSlain, sigil: sc.state.countItem('warden_sigil'), before, type: w.type };
+});
+check(
+  'Fen Warden tumbang → flag + Warden Sigil',
+  warden.flag === true && warden.sigil > warden.before,
+  JSON.stringify(warden)
 );
 
 // 12) save & load

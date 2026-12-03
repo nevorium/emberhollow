@@ -22,6 +22,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.body.setSize(16, 16);
     this.body.setOffset(4, 14);
     this.speed = 170;
+    this.speedMul = 1; // 1 = normal, <1 saat di tanah rawa (Ashen Fen)
     this.nextAttack = 0;
     this.nextDash = 0;
     this.dashUntil = 0;
@@ -56,7 +57,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (time < this.dashUntil) {
       this.setVelocity(this.dashDir.x * 540, this.dashDir.y * 540);
     } else {
-      this.setVelocity(mv.x * this.speed, mv.y * this.speed);
+      this.setVelocity(mv.x * this.speed * this.speedMul, mv.y * this.speed * this.speedMul);
       if (mv.x !== 0 || mv.y !== 0) {
         this.movedDist += this.speed * dt;
         this.lastDir = { x: mv.x, y: mv.y };
@@ -109,6 +110,16 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.summonT = 6000;
     this.yielded = false;
     this.bar = scene.add.graphics().setDepth(9);
+    // aura khas musuh Ashen Fen biar kebaca di tanah abu
+    const glowCol = { bog_wraith: 0x5fc0b0, cinder_boar: 0xe0702a, fen_warden: 0xe0702a }[type];
+    if (glowCol) {
+      this.glow = scene.add
+        .circle(x, y + 8, type === 'fen_warden' ? 24 : 15, glowCol, 0.18)
+        .setDepth(3)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      if (type === 'bog_wraith')
+        scene.tweens.add({ targets: this.glow, alpha: 0.05, duration: 900, yoyo: true, repeat: -1 });
+    }
   }
 
   hit(dmg, fromX, fromY, crit) {
@@ -134,6 +145,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.scene.onEnemyKilled(this, false);
     this.bar.destroy();
     if (this.aura) this.aura.destroy();
+    if (this.glow) this.glow.destroy();
     this.destroy();
   }
 
@@ -142,12 +154,13 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     const p = scene.player;
     if (this.hp <= 0) return;
     if (this.aura) this.aura.setPosition(this.x, this.y);
+    if (this.glow) this.glow.setPosition(this.x, this.y + 8);
     const dt = delta;
     const dist = Phaser.Math.Distance.Between(this.x, this.y, p.x, p.y);
 
     // bar HP
     this.bar.clear();
-    if (this.def.boss || this.maxHp > 80 || this.hp < this.maxHp) {
+    if (this.def.boss || this.def.elite || this.maxHp > 80 || this.hp < this.maxHp) {
       const w = this.def.boss ? 60 : 28;
       this.bar.fillStyle(0x000000, 0.65);
       this.bar.fillRect(this.x - w / 2, this.y - this.displayHeight / 2 - 10, w, 5);
@@ -173,7 +186,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
           ease: 'Quad.out',
         });
       }
-    } else if (this.type === 'boar') {
+    } else if (this.type === 'boar' || this.type === 'cinder_boar') {
       if (this.state === 'wander' || this.state === 'chase') {
         if (dist < 260) {
           this.state = 'tele';
@@ -214,6 +227,48 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         this.yielded = true;
         this.setVelocity(0, 0);
         scene.onQueenYielded(this);
+      }
+    } else if (this.type === 'bog_wraith') {
+      // melayang mengejar + kadang berkedip dekat player
+      if (dist < 460) {
+        const ang = Math.atan2(p.y - this.y, p.x - this.x);
+        this.setVelocity(Math.cos(ang) * this.def.speed * 0.75, Math.sin(ang) * this.def.speed * 0.75);
+        if (time >= this.nextAct) {
+          this.nextAct = time + 2600 + Math.random() * 900;
+          if (dist > 70 && dist < 300) {
+            const hop = 40 + Math.random() * 30;
+            this.setAlpha(0.35);
+            scene.tweens.add({
+              targets: this,
+              x: this.x + Math.cos(ang) * hop,
+              y: this.y + Math.sin(ang) * hop,
+              alpha: 0.9,
+              duration: 220,
+            });
+          }
+        }
+        this.y += Math.sin(time / 220) * 0.15;
+      } else this.setVelocity(0, 0);
+    } else if (this.type === 'fen_warden') {
+      // elite lambat: kejar kalau player dekat (leash: tidak mengejar sampai desa)
+      if (dist < 430) this.aggro = true;
+      if (this.aggro && dist > 620) this.aggro = false;
+      if (!this.aggro) {
+        this.setVelocity(0, 0);
+        return;
+      }
+      if (dist > 58) {
+        const ang = Math.atan2(p.y - this.y, p.x - this.x);
+        this.setVelocity(Math.cos(ang) * this.def.speed, Math.sin(ang) * this.def.speed);
+      } else this.setVelocity(0, 0);
+      if (dist < 150 && time >= this.nextAct) {
+        this.nextAct = time + 2500;
+        this.setTint(0xffbb66);
+        scene.time.delayedCall(360, () => {
+          if (!this.active) return;
+          this.clearTint();
+          scene.bossStomp(this);
+        });
       }
     } else if (this.type === 'tuskarn') {
       // ---- BOSS DUNGEON: 2 fase (charge + stomp, lalu root trap & summon) ----

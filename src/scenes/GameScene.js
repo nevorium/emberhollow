@@ -23,6 +23,9 @@ import {
   genLeaderName,
   DAY_LEN,
   PHASES,
+  REGIONS,
+  regionIdAtPixel,
+  FEN_X0,
 } from '../data.js';
 import { buildWorld, restoreBuildings, placeBuildingSprite, updateCropSprite, canPlace } from '../world.js';
 import { Player, Enemy, Villager, Drop, bondRank, BOND_THRESHOLDS } from '../entities.js';
@@ -166,6 +169,11 @@ export default class GameScene extends Phaser.Scene {
     this._villagePos = null;
     this._dungeonEnteredAt = 0;
 
+    // ---------- region (M6) ----------
+    this.region = regionIdAtPixel(this.player.x);
+    this.regionT = 0;
+    this.fenWarden = null;
+
     // ---------- input ----------
     this.input.on('pointerdown', (p) => {
       if (p.rightButtonDown()) {
@@ -214,6 +222,14 @@ export default class GameScene extends Phaser.Scene {
       },
     });
 
+    // ---------- Fen Warden (elite region 2) ----------
+    if (!this.state.flags.wardenSlain) {
+      const wx = (FEN_X0 + 44) * TILE,
+        wy = 16 * TILE;
+      this.fenWarden = this.spawnEnemy('fen_warden', wx, wy, 3, false);
+      if (this.fenWarden) this.fenWarden.homeX = wx;
+    }
+
     this.ui.toast(
       this.mode === 'new'
         ? 'Selamat datang di Emberhollow! Ikuti tutorial di atas. '
@@ -243,7 +259,7 @@ export default class GameScene extends Phaser.Scene {
     this.bushes.getChildren().forEach((b) => {
       const d = b.getData('regrowAt');
       if (d && time >= d) {
-        b.setTexture('bush');
+        b.setTexture(b.getData('kind') === 'reed' ? 'reed' : 'bush');
         b.setData('regrowAt', 0);
         b.setData('hp', b.getData('maxHp'));
       }
@@ -274,16 +290,48 @@ export default class GameScene extends Phaser.Scene {
       this.dark.setPosition(this.player.x - cam.scrollX, this.player.y - cam.scrollY);
       this.dark.setAlpha(ph.dark);
 
-      // ambient spawn (siang)
+      // ---------- region (M6): label + efek tanah ----------
+      const rid = regionIdAtPixel(this.player.x);
+      if (rid !== this.region) {
+        this.region = rid;
+        this._onRegionChange(rid);
+      }
+      // tanah rawa memperlambat gerak (Ashen Fen)
+      const ptx = Math.floor(this.player.x / TILE),
+        pty = Math.floor(this.player.y / TILE);
+      const tHere = this.groundLayer.getTileAt(ptx, pty);
+      this.onMarsh = !!(tHere && (tHere.index === GID.MARSH || tHere.index === GID.MARSH2));
+      this.player.speedMul = this.onMarsh ? 0.55 : 1;
+      // bar elite (Fen Warden) saat dekat
+      const elite = this.enemies
+        .getChildren()
+        .find((e) => e.active && e.def.elite && Math.hypot(e.x - this.player.x, e.y - this.player.y) < 640);
+      if (elite) this.ui.showBoss(`${elite.def.name} — ELITE (Rank 2)`, elite.hp, elite.maxHp);
+      else if (!this.boss) this.ui.hideBoss();
+
+      // kabut fen bergerak pelan
+      if (this.region === 'fen' && this.fenMist) {
+        for (const m of this.fenMist) {
+          m.x += m.getData('spd') * dt;
+          if (m.x > (MAP_W - 1) * TILE) m.x = FEN_X0 * TILE;
+        }
+      }
+
+      // ambient spawn (siang) — tabel musuh mengikuti region
       this.ambientT -= delta;
       if (this.ambientT <= 0) {
-        this.ambientT = 18000;
-        if ((ph.id === 'day' || ph.id === 'dawn') && this.enemies.countActive() < 4 && !this.raidActive) {
+        this.ambientT = this.region === 'fen' ? 13000 : 18000;
+        const reg = REGIONS[this.region];
+        const cap = this.region === 'fen' ? 5 : 4;
+        if ((ph.id === 'day' || ph.id === 'dawn') && this.enemies.countActive() < cap && !this.raidActive) {
           const a = Math.random() * Math.PI * 2;
           const d = 380 + Math.random() * 200;
           const x = this.player.x + Math.cos(a) * d,
             y = this.player.y + Math.sin(a) * d;
-          this.spawnEnemy(Math.random() < 0.7 ? 'slime' : 'boar', x, y, 1, false);
+          if (regionIdAtPixel(x) === this.region) {
+            const type = reg.enemies[Math.floor(Math.random() * reg.enemies.length)];
+            this.spawnEnemy(type, x, y, reg.enemyLevel, false);
+          }
         }
       }
     }
@@ -356,7 +404,7 @@ export default class GameScene extends Phaser.Scene {
       const kind = best.getData('kind');
       if (kind === 'tree') this._chop(best);
       else if (kind === 'rock') this._mine(best);
-      else if (kind === 'bush') this._pickBush(best);
+      else if (kind === 'bush' || kind === 'reed') this._pickBush(best);
       else if (kind === 'plot') this._plotInteract(best.getData('b'));
       else if (best instanceof Drop) this._collectDrop(best);
       else if (this.inDungeon && DUNGEON_PROP_KINDS.has(kind)) interactProp(this, best);
@@ -438,6 +486,79 @@ export default class GameScene extends Phaser.Scene {
     if (st.player.hp <= 0) this._die();
   }
 
+  // ==========================================================
+  // REGION (M6) — Greenmeadow Vale ↔ Ashen Fen
+  // ==========================================================
+  _onRegionChange(id) {
+    const r = REGIONS[id];
+    if (!r) return;
+    sfx.play('bell');
+    if (id === 'fen') {
+      this.ui.toast(
+        `${r.name} — Rank ${r.rank} (${r.danger}). ${r.hint} Cari Fen Outpost di dekat gerbang.`,
+        '#cf9ff5',
+        5500
+      );
+      this.state.flags.visitedFen = true;
+      this.tutorialNotify('fen_entered');
+      this.cameras.main.flash(260, 40, 60, 55);
+    } else {
+      this.ui.toast(`${r.name} — kembali ke desa.`, '#9fe0a0', 3000);
+    }
+  }
+  // istirahat di outpost: buka waypoint + HP penuh + save
+  useOutpost() {
+    const st = this.state;
+    const first = !st.flags.fenOutpost;
+    st.flags.fenOutpost = true;
+    st.player.hp = st.player.maxHp;
+    saveGame(st);
+    sfx.play(first ? 'tame' : 'harvest');
+    this.floatText(this.player.x, this.player.y - 34, '+HP penuh', '#8ce87f');
+    if (first) {
+      this.tutorialNotify('outpost_used');
+      this.ui.toast(
+        'FEN OUTPOST terbuka! Istirahat = HP penuh + save. Jalur cepat desa ↔ outpost aktif.',
+        '#8ce87f',
+        5000
+      );
+    } else {
+      this.ui.toast('Istirahat di Fen Outpost: HP penuh & save.', '#8ce87f', 2600);
+    }
+    this.ui.refreshAll();
+    return true;
+  }
+  // E di outpost: pertama kali = buka + istirahat, sesudahnya = panel travel
+  openOutpost() {
+    const first = !this.state.flags.fenOutpost;
+    this.useOutpost();
+    this.ui.openTravel();
+    if (first) this.tutorialNotify('outpost_used');
+    return true;
+  }
+  // jalur cepat antar waypoint (butuh outpost terbuka)
+  fastTravel(where) {
+    const st = this.state;
+    if (!st.flags.fenOutpost) {
+      this.ui.toast('Fen Outpost belum terbuka. Temukan dulu di timur gerbang.', '#e06a6a', 3500);
+      return false;
+    }
+    const target = where === 'outpost' ? this.outpost : this.hearthSprite;
+    if (!target) return false;
+    this.ui.closePanel('travel');
+    this.ui.closePanel('village');
+    this.player.setPosition(target.x, target.y + 54);
+    this.player.setVelocity(0, 0);
+    this.player.invulnUntil = this.time.now + 1200;
+    st.player.x = this.player.x;
+    st.player.y = this.player.y;
+    this.cameras.main.centerOn(this.player.x, this.player.y);
+    this.region = regionIdAtPixel(this.player.x);
+    saveGame(st);
+    this.ui.toast(where === 'outpost' ? 'Teleport → Fen Outpost.' : 'Teleport → Hearth Hall.', '#9fd8ff', 2600);
+    return true;
+  }
+
   _die() {
     if (this.dead) return;
     this.dead = true;
@@ -469,8 +590,15 @@ export default class GameScene extends Phaser.Scene {
       st.gold -= loss;
       st.player.hp = Math.floor(st.player.maxHp * 0.5);
       if (this.inDungeon) this.leaveDungeon('kamu tumbang di dungeon');
-      st.player.x = this.hearth.x + 60;
-      st.player.y = this.hearth.y + 80;
+      const inFen = !this.inDungeon && regionIdAtPixel(this.player.x) === 'fen';
+      if (inFen && st.flags.fenOutpost && this.outpost) {
+        st.player.x = this.outpost.x;
+        st.player.y = this.outpost.y + 54;
+      } else {
+        st.player.x = this.hearth.x + 60;
+        st.player.y = this.hearth.y + 80;
+      }
+      this.region = regionIdAtPixel(st.player.x);
       this.player.setPosition(st.player.x, st.player.y);
       this.player.setVelocity(0, 0);
       this.player.invulnUntil = this.time.now + 3000;
@@ -509,14 +637,21 @@ export default class GameScene extends Phaser.Scene {
     });
     this.floatText(tree.x, tree.y - 30, `-${power}`, '#c9a86a');
     if (hp <= 0) {
+      const fen = tree.getData('fen');
       tree.destroy();
       st.destroyed.push(tree.getData('id'));
       this.add.image(tree.x, tree.y + 8, 'stump').setDepth(2);
-      const wood = 2 + (Math.random() < 0.4 ? 1 : 0);
-      this._dropItem(tree.x, tree.y - 10, 'wood', wood);
-      if (Math.random() < 0.3) this._dropItem(tree.x + 10, tree.y, 'fiber', 1);
-      this.state.addXp(2);
-      this.tutorialNotify('wood_gained');
+      if (fen) {
+        this._dropItem(tree.x, tree.y - 10, 'ash_wood', 2 + (Math.random() < 0.4 ? 1 : 0));
+        if (Math.random() < 0.35) this._dropItem(tree.x + 10, tree.y, 'fen_reed', 1);
+        this.state.addXp(3);
+      } else {
+        const wood = 2 + (Math.random() < 0.4 ? 1 : 0);
+        this._dropItem(tree.x, tree.y - 10, 'wood', wood);
+        if (Math.random() < 0.3) this._dropItem(tree.x + 10, tree.y, 'fiber', 1);
+        this.state.addXp(2);
+        this.tutorialNotify('wood_gained');
+      }
     }
   }
 
@@ -534,18 +669,40 @@ export default class GameScene extends Phaser.Scene {
     this.floatText(rock.x, rock.y - 22, `-${power}`, '#a5a5ae');
     if (hp <= 0) {
       const id = rock.getData('id');
+      const fen = rock.getData('fen');
       const rx = rock.x,
         ry = rock.y;
       rock.destroy();
       st.destroyed.push(id);
-      this._dropItem(rx, ry - 8, 'stone', 2);
-      if (Math.random() < 0.65) this._dropItem(rx + 12, ry, 'copper_ore', 1 + (Math.random() < 0.3 ? 1 : 0));
-      this.state.addXp(3);
-      this.tutorialNotify('stone_gained');
+      if (fen) {
+        this._dropItem(rx, ry - 8, 'ash_ore', 2 + (Math.random() < 0.5 ? 1 : 0));
+        if (Math.random() < 0.35) this._dropItem(rx + 12, ry, 'cinder_shard', 1);
+        this.state.addXp(4);
+      } else {
+        this._dropItem(rx, ry - 8, 'stone', 2);
+        if (Math.random() < 0.65) this._dropItem(rx + 12, ry, 'copper_ore', 1 + (Math.random() < 0.3 ? 1 : 0));
+        this.state.addXp(3);
+        this.tutorialNotify('stone_gained');
+      }
     }
   }
 
   _pickBush(bush) {
+    // gulma rawa: panen fen_reed, tumbuh lagi seperti semak
+    if (bush.getData('kind') === 'reed') {
+      if (bush.getData('hp') <= 0) {
+        this.ui.toast('Gulma ini baru tumbuh lagi nanti.');
+        return;
+      }
+      bush.setData('hp', bush.getData('hp') - 1);
+      sfx.play('harvest');
+      this._dropItem(bush.x, bush.y - 8, 'fen_reed', 1 + (Math.random() < 0.5 ? 1 : 0));
+      if (bush.getData('hp') <= 0) {
+        bush.setTexture('reed_empty');
+        bush.setData('regrowAt', this.time.now + 45000);
+      }
+      return;
+    }
     if (bush.getData('hp') <= 0) {
       this.ui.toast('Semak ini baru tumbuh lagi nanti.');
       return;
@@ -671,7 +828,8 @@ export default class GameScene extends Phaser.Scene {
     let tx = Phaser.Math.Clamp(Math.floor(x / TILE), 2, MAP_W - 3);
     let ty = Phaser.Math.Clamp(Math.floor(y / TILE), 2, MAP_H - 3);
     let tries = 0;
-    while (this.groundLayer.getTileAt(tx, ty) && this.groundLayer.getTileAt(tx, ty).index === GID.WATER && tries < 20) {
+    const bad = (i) => i === GID.WATER || i === GID.RIDGE;
+    while (this.groundLayer.getTileAt(tx, ty) && bad(this.groundLayer.getTileAt(tx, ty).index) && tries < 20) {
       tx = Phaser.Math.Clamp(tx + Math.floor(Math.random() * 5 - 2), 2, MAP_W - 3);
       ty = Phaser.Math.Clamp(ty + Math.floor(Math.random() * 5 - 2), 2, MAP_H - 3);
       tries++;
@@ -692,6 +850,13 @@ export default class GameScene extends Phaser.Scene {
   onEnemyKilled(e, byPeace) {
     const st = this.state;
     st.stats.kills++;
+    if (e.type === 'fen_warden') {
+      st.flags.wardenSlain = true;
+      this.fenWarden = null;
+      sfx.play('bell');
+      this.ui.toast('FEN WARDEN TUMBANG! Segel rawa aman — Warden Sigil masuk tas.', '#cf9ff5', 5000);
+      this.cameras.main.flash(300, 80, 60, 120);
+    }
     this.tutorialNotify('kill');
     // gold
     let g = e.def.gold[0] + Math.floor(Math.random() * (e.def.gold[1] - e.def.gold[0] + 1));
@@ -701,7 +866,7 @@ export default class GameScene extends Phaser.Scene {
     // drops: drop boss yang pasti (chance 1) langsung masuk tas, sisanya jatuh di tanah
     for (const dr of e.def.drops) {
       const n = dr.n[0] + Math.floor(Math.random() * (dr.n[1] - dr.n[0] + 1));
-      if (e.def.boss && dr.chance >= 1) {
+      if ((e.def.boss || e.def.elite) && dr.chance >= 1) {
         st.addItem(dr.key, n);
         this.floatText(this.player.x, this.player.y - 40, `+${n} ${ITEMS[dr.key].name}`, '#ffd968');
       } else if (Math.random() < dr.chance) {
@@ -994,6 +1159,15 @@ export default class GameScene extends Phaser.Scene {
         this.ui.openVillage();
         return;
       }
+      if (t === 'outpost') {
+        this.openOutpost();
+        return;
+      }
+      if (t === 'waystone') {
+        const r = REGIONS[regionIdAtPixel(this.player.x)];
+        this.ui.toast(`${r.name} — Rank ${r.rank} (${r.danger}). ${r.hint}`, '#c8d2dc', 4000);
+        return;
+      }
     }
     // kalau tidak ada yang bisa diinteraksi → buka/tutup inventaris
     this.ui.openInventory();
@@ -1031,11 +1205,17 @@ export default class GameScene extends Phaser.Scene {
         storehouse: 'Storehouse (E — storage)',
         hearth_hall: 'Hearth Hall (E — info desa)',
         burrow: 'Masuk ROOTMAW BURROW (dungeon Rank 1)',
+        outpost: 'Fen Outpost — istirahat & jalur cepat',
+        waystone: 'Batu batas region',
       }[t];
       if (label) {
         this.ui.setHint(`E — ${label}`);
         return;
       }
+    }
+    if (this.onMarsh) {
+      this.ui.setHint('Tanah rawa — gerakmu melambat. Hindari bertarung di sini.');
+      return;
     }
     const sel = this.state.hotbar[this.state.selectedSlot];
     if (sel && sel.key === 'wheat_seed') {

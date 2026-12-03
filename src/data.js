@@ -5,11 +5,57 @@
 // ============================================================
 
 export const TILE = 32;
-export const MAP_W = 96; // tiles
+export const MAP_W = 144; // tiles — 96 meadow + ridge + 72 fen (M6)
 export const MAP_H = 72; // tiles
+export const VILLAGE_CX = 48; // pusat desa tetap di koordinat lama walau peta melebar
+export const VILLAGE_CY = 36;
 
 // GID tile pada tileset 'tiles' (index canvas + 1)
-export const GID = { GRASS: 1, GRASS2: 2, WATER: 3, DIRT: 4, TILLED: 5 };
+export const GID = {
+  GRASS: 1,
+  GRASS2: 2,
+  WATER: 3,
+  DIRT: 4,
+  TILLED: 5,
+  ASH: 6,
+  MARSH: 7,
+  RIDGE: 8,
+  ASH2: 9,
+  MARSH2: 10,
+};
+
+// ------------------------------------------------------------
+// REGION (M6): Greenmeadow Vale (barat) ↔ Ashen Fen (timur)
+// dipisah punggungan batu dengan satu gerbang di jalan utama.
+// ------------------------------------------------------------
+export const RIDGE_X0 = 68,
+  RIDGE_X1 = 71; // kolom punggungan (tile)
+export const FEN_X0 = 72; // tile pertama Ashen Fen
+export const REGIONS = {
+  meadow: {
+    id: 'meadow',
+    name: 'Greenmeadow Vale',
+    rank: 1,
+    danger: 'Aman',
+    enemies: ['slime', 'boar'],
+    enemyLevel: 1,
+    hint: 'Padang rumput hijau. Tempat desamu.',
+  },
+  fen: {
+    id: 'fen',
+    name: 'Ashen Fen',
+    rank: 2,
+    danger: 'Berbahaya',
+    enemies: ['bog_wraith', 'cinder_boar'],
+    enemyLevel: 3,
+    hint: 'Rawa abu di timur gerbang. Tanah rawa memperlambat gerakmu.',
+  },
+};
+
+// region berdasarkan posisi pixel x (dipakai tiap frame)
+export function regionIdAtPixel(px) {
+  return px >= FEN_X0 * TILE ? 'fen' : 'meadow';
+}
 
 export const DAY_LEN = 480; // 1 Village Day = 8 menit (sesuai GDD)
 export const PHASES = [
@@ -313,6 +359,86 @@ export const ITEMS = {
     sell: 140,
     desc: 'Bahan boss Rootmaw Burrow. Untuk reforge gear Rank 1.',
   },
+  // --- material Ashen Fen (M6) ---
+  ash_wood: {
+    name: 'Ashwood Log',
+    icon: 'i_ashwood',
+    type: 'material',
+    stack: 99,
+    sell: 3,
+    desc: 'Kayu hangus dari pohon mati Ashen Fen. Ringan tapi rapuh.',
+  },
+  ash_ore: {
+    name: 'Ash Iron Ore',
+    icon: 'i_ashore',
+    type: 'material',
+    stack: 99,
+    sell: 6,
+    desc: 'Bijih besi abu dari bongkahan vulkanik Fen.',
+  },
+  fen_reed: {
+    name: 'Fen Reed',
+    icon: 'i_reed',
+    type: 'material',
+    stack: 99,
+    sell: 2,
+    desc: 'Gulma rawa yang lentur. Bahan anyaman & racikan.',
+  },
+  wisp_essence: {
+    name: 'Wisp Essence',
+    icon: 'i_wisp',
+    type: 'material',
+    stack: 99,
+    sell: 9,
+    desc: 'Sisa cahaya dari Bog Wraith. Dingin kalau disentuh.',
+  },
+  cinder_shard: {
+    name: 'Cinder Shard',
+    icon: 'i_cinder',
+    type: 'material',
+    stack: 99,
+    sell: 14,
+    desc: 'Pecahan bara dari Cinder Boar. Masih hangat.',
+  },
+  warden_sigil: {
+    name: 'Warden Sigil',
+    icon: 'i_sigil',
+    type: 'misc',
+    stack: 5,
+    sell: 60,
+    desc: 'Segel Fen Warden. Bukti kamu pernah menaklukkan rawa.',
+  },
+  fen_tonic: {
+    name: 'Fen Tonic',
+    icon: 'i_tonic',
+    type: 'food',
+    stack: 10,
+    sell: 18,
+    heal: 55,
+    desc: 'Ramuan rawa: heal +55 HP. Rasanya seperti lumpur dingin.',
+  },
+  ashsteel_blade: {
+    name: 'Ashsteel Blade',
+    icon: 'i_ashblade',
+    type: 'weapon',
+    slot: 'weapon',
+    atk: 26,
+    range: 56,
+    cd: 0.36,
+    stack: 1,
+    sell: 120,
+    desc: 'Pedang besi abu. Gear Rank 2 — lebih cepat & keras dari copper.',
+  },
+  fenweave_cloak: {
+    name: 'Fenweave Cloak',
+    icon: 'i_cloak',
+    type: 'armor',
+    slot: 'armor',
+    def: 10,
+    stack: 1,
+    sell: 110,
+    desc: 'Jubah anyaman rawa. DEF +10, tahan hawa Fen.',
+  },
   // --- tool belt ---
   axe_basic: {
     name: 'Basic Axe',
@@ -388,6 +514,19 @@ export const RECIPES = [
     cost: { copper_ingot: 1, feather: 2, fiber: 1 },
     name: 'Clover Charm',
   },
+  {
+    id: 'ashblade',
+    out: { key: 'ashsteel_blade', n: 1 },
+    cost: { ash_ore: 6, ash_wood: 4, copper_ingot: 3 },
+    name: 'Ashsteel Blade',
+  },
+  {
+    id: 'fencloak',
+    out: { key: 'fenweave_cloak', n: 1 },
+    cost: { fen_reed: 8, cloth: 4, wisp_essence: 2 },
+    name: 'Fenweave Cloak',
+  },
+  { id: 'tonic', out: { key: 'fen_tonic', n: 1 }, cost: { fen_reed: 2, berry: 2 }, name: 'Fen Tonic' },
   { id: 'caxe', out: { key: 'axe_copper', n: 1 }, cost: { plank: 2, copper_ingot: 3 }, name: 'Copper Axe' },
   { id: 'cpick', out: { key: 'pick_copper', n: 1 }, cost: { plank: 2, copper_ingot: 3 }, name: 'Copper Pickaxe' },
   { id: 'seed', out: { key: 'wheat_seed', n: 2 }, cost: { wheat: 1 }, name: 'Wheat Seed ×2' },
@@ -487,6 +626,58 @@ export const ENEMIES = {
       { key: 'raw_meat', chance: 0.9, n: [1, 2] },
       { key: 'boar_hide', chance: 0.6, n: [1, 1] },
       { key: 'fiber', chance: 0.3, n: [1, 2] },
+    ],
+  },
+  bog_wraith: {
+    name: 'Bog Wraith',
+    tex: 'e_wraith',
+    hp: 95,
+    atk: 13,
+    speed: 82,
+    xp: 26,
+    gold: [8, 16],
+    w: 26,
+    h: 28,
+    region: 'fen',
+    drops: [
+      { key: 'wisp_essence', chance: 0.8, n: [1, 2] },
+      { key: 'fen_reed', chance: 0.4, n: [1, 2] },
+    ],
+  },
+  cinder_boar: {
+    name: 'Cinder Boar',
+    tex: 'e_cinder',
+    hp: 150,
+    atk: 18,
+    speed: 108,
+    xp: 38,
+    gold: [14, 26],
+    w: 32,
+    h: 24,
+    region: 'fen',
+    charge: true,
+    drops: [
+      { key: 'cinder_shard', chance: 0.7, n: [1, 2] },
+      { key: 'raw_meat', chance: 0.9, n: [1, 2] },
+      { key: 'ash_ore', chance: 0.3, n: [1, 1] },
+    ],
+  },
+  fen_warden: {
+    name: 'Fen Warden',
+    tex: 'e_warden',
+    hp: 420,
+    atk: 22,
+    speed: 70,
+    xp: 160,
+    gold: [60, 95],
+    w: 40,
+    h: 44,
+    region: 'fen',
+    elite: true,
+    drops: [
+      { key: 'warden_sigil', chance: 1, n: [1, 1] },
+      { key: 'wisp_essence', chance: 1, n: [2, 3] },
+      { key: 'ash_ore', chance: 0.8, n: [2, 4] },
     ],
   },
   tuskarn: {
@@ -818,6 +1009,18 @@ export const TUTORIAL = [
     event: 'artifact_picked',
   },
   {
+    id: 'region',
+    title: 'Ashen Fen',
+    text: 'Jalan ke timur melewati gerbang batu di jalan utama → masuk region kedua, ASHEN FEN. Region ini Rank 2: musuh lebih kuat (Bog Wraith, Cinder Boar) dan tanah RAWA memperlambat gerakmu. Cari pohon mati, bongkahan besi abu, dan gulma rawa untuk bahan Rank 2.',
+    event: 'fen_entered',
+  },
+  {
+    id: 'outpost',
+    title: 'Fen Outpost',
+    text: 'Di dekat gerbang ada Fen Outpost (api unggun). Tekan E di sana untuk istirahat (HP penuh + save) sekaligus membuka jalur cepat. Setelah terbuka, E di Hearth Hall ↔ outpost bisa teleport pulang-pergi.',
+    event: 'outpost_used',
+  },
+  {
     id: 'siege',
     title: 'Siege Malam & Tame Leader',
     text: 'Saat MALAM, raid datang dari tepi peta: banyak musuh + SLIME QUEEN (boss). Turunkan HP Queen sampai ≤15% (dia akan yield), lalu tekan T untuk OFFER PEACE — butuh Peace Offering Basket (craft dari Bread + Berry Jam + Cloth). Jika sukses, Queen jadi penduduk (Gel Gardener)!',
@@ -834,6 +1037,7 @@ export const HELP_TEXT = [
   ['1–9', 'Pilih slot hotbar; tekan lagi untuk makan/minum jika konsumsi'],
   ['Shift', 'Dash / hindar (i-frames singkat)'],
   ['T', 'Offer Peace saat siege leader yield (butuh Peace Offering Basket)'],
+  ['Timur', 'Gerbang batu → Ashen Fen (Rank 2): rawa bikin lambat'],
   ['Esc', 'Tutup panel / menu pause (simpan & keluar)'],
   ['Seret item', 'Pindah antar slot inventaris, hotbar, storage, equipment'],
   ['Klik 2x item', 'Equip (senjata/armor/charm/tool) atau makan (makanan)'],

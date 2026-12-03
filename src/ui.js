@@ -16,6 +16,8 @@ import {
   DIALOG,
   PHASES,
   DAY_LEN,
+  REGIONS,
+  regionIdAtPixel,
 } from './data.js';
 import { bondRank } from './entities.js';
 import { sfx } from './sfx.js';
@@ -216,7 +218,10 @@ export class UI {
       const remain = Math.max(0, ph.until - st.time.t);
       const mm = Math.floor(remain / 60),
         ss = Math.floor(remain % 60);
-      this.clockText.setText(`Hari ${st.time.day} — ${ph.name} ${mm}:${String(ss).padStart(2, '0')}`);
+      const rNow = REGIONS[regionIdAtPixel(s.player.x)];
+      this.clockText.setText(
+        `${rNow ? rNow.name : ''} · Hari ${st.time.day} — ${ph.name} ${mm}:${String(ss).padStart(2, '0')}`
+      );
       this.phaseText.setText(
         ph.id === 'night' ? 'BAHAYA: musuh bermunculan!' : ph.id === 'dusk' ? 'Senja... raid akan datang!' : ''
       );
@@ -1109,6 +1114,55 @@ export class UI {
         .text(-w / 2 + 16, h / 2 - 30, 'Tips: jaga desa saat malam. Bangun Hut (B) untuk slot baru.', TXT(10, C.gold))
         .setScrollFactor(0)
     );
+    if (st.flags.fenOutpost) {
+      cont.add(
+        this._button(w / 2 - 130, -h / 2 + 22, 150, 22, 'Travel → Fen Outpost', () => this.scene.fastTravel('outpost'))
+      );
+    }
+    sfx.play('ui');
+  }
+
+  // ================= panel: TRAVEL (Fen Outpost) =================
+  openTravel() {
+    if (this.panels.travel) {
+      this.closePanel('travel');
+      return;
+    }
+    this.closeAllPanels();
+    const s = this.scene,
+      st = this.state;
+    const w = 440,
+      h = 250;
+    const cont = this._panel('travel', w, h, 'FEN OUTPOST — jalur cepat');
+    cont.add(
+      s.add
+        .text(
+          -w / 2 + 18,
+          -h / 2 + 42,
+          'Api unggun penjaga rawa. Istirahat memulihkan HP penuh dan menyimpan progress. Jalur cepat menghubungkan outpost ini dengan Hearth Hall di desa.',
+          TXT(10, C.dim)
+        )
+        .setScrollFactor(0)
+        .setWordWrapWidth(w - 36)
+    );
+    cont.add(
+      s.add
+        .text(
+          -w / 2 + 18,
+          -h / 2 + 92,
+          `HP ${Math.ceil(st.player.hp)}/${st.player.maxHp} • Gold ${st.gold} • Sigil ${st.countItem('warden_sigil')}`,
+          TXT(11, C.gold)
+        )
+        .setScrollFactor(0)
+    );
+    cont.add(
+      this._button(0, 8, 250, 28, 'Istirahat (HP penuh + save)', () => {
+        this.scene.useOutpost();
+        this.closePanel('travel');
+      })
+    );
+    cont.add(this._button(0, 48, 250, 28, 'Teleport → Hearth Hall', () => this.scene.fastTravel('hearth')));
+    cont.add(this._button(0, 88, 140, 24, 'Tutup', () => this.closePanel('travel')));
     sfx.play('ui');
   }
 
@@ -1158,7 +1212,7 @@ export class UI {
         .text(
           -w / 2 + 16,
           h / 2 - 34,
-          'Tujuan: jelajahi, farming, loot musuh, rekrut villager (kasih hadiah naikkan ♥ Bond), dan kalahkan Slime Queen saat malam untuk dijinakkan!',
+          'Tujuan: jelajahi 2 region, farming, loot, rekrut villager (♥ Bond naik dari hadiah), taklukkan Rootmaw Burrow, jinakkan Slime Queen.',
           TXT(10, C.text)
         )
         .setScrollFactor(0)

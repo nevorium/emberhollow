@@ -71,9 +71,12 @@ export function buildWorld(scene, state) {
   const inPlaza = (x, y) => Math.hypot(x - cx, y - cy) < 7.5;
   const onPath = (x, y) => Math.abs(y - cy) <= 2 || Math.abs(x - cx) <= 2;
 
+  const burrowX = cx + 1,
+    burrowY = cy - 9;
+  const nearBurrow = (x, y) => Math.abs(x - burrowX) < 4 && Math.abs(y - burrowY) < 4;
   const tryPlace = (tx, ty, fn) => {
     if (tx < 3 || ty < 3 || tx >= MAP_W - 3 || ty >= MAP_H - 3) return;
-    if (grid[ty][tx] === GID.WATER || inPlaza(tx, ty) || onPath(tx, ty)) return;
+    if (grid[ty][tx] === GID.WATER || inPlaza(tx, ty) || onPath(tx, ty) || nearBurrow(tx, ty)) return;
     if (grid[ty] && grid[ty][tx] === GID.DIRT) return;
     fn(tx, ty);
   };
@@ -125,6 +128,25 @@ export function buildWorld(scene, state) {
   scene.hearthSprite = hh;
   scene.hearth.x = hh.x;
   scene.hearth.y = hh.y;
+
+  // ---------- pintu masuk dungeon: Rootmaw Burrow ----------
+  // ditaruh di utara plaza, di atas jalan utama
+  const bx = burrowX * TILE + TILE * 0.5;
+  const by = burrowY * TILE + TILE * 0.5;
+  const burrow = scene.solids.create(bx, by, 'b_burrow');
+  burrow.setDepth(3);
+  burrow.setData({ kind: 'building', btype: 'burrow' });
+  burrow.body.setSize(TILE * 2.0, TILE * 0.9);
+  burrow.body.setOffset((burrow.width - TILE * 2.0) / 2, burrow.height - TILE * 1.1);
+  burrow.refreshBody();
+  scene.burrow = burrow;
+  // tandai tanah di sekitarnya agar tidak ketutup pohon/batu
+  for (let yy = burrowY - 1; yy <= burrowY + 1; yy++) {
+    for (let xx = burrowX - 1; xx <= burrowX + 2; xx++) {
+      const g = scene.groundLayer.getTileAt(xx, yy);
+      if (g && g.index !== GID.WATER) scene.groundLayer.putTileAt(GID.DIRT, xx, yy);
+    }
+  }
 
   return { cx, cy, ground };
 }

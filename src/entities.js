@@ -109,7 +109,6 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.summonT = 6000;
     this.yielded = false;
     this.bar = scene.add.graphics().setDepth(9);
-    this.setTintFill(0xffffff);
   }
 
   hit(dmg, fromX, fromY, crit) {
@@ -134,6 +133,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   die() {
     this.scene.onEnemyKilled(this, false);
     this.bar.destroy();
+    if (this.aura) this.aura.destroy();
     this.destroy();
   }
 
@@ -141,6 +141,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     const scene = this.scene;
     const p = scene.player;
     if (this.hp <= 0) return;
+    if (this.aura) this.aura.setPosition(this.x, this.y);
     const dt = delta;
     const dist = Phaser.Math.Distance.Between(this.x, this.y, p.x, p.y);
 
@@ -213,6 +214,48 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         this.yielded = true;
         this.setVelocity(0, 0);
         scene.onQueenYielded(this);
+      }
+    } else if (this.type === 'tuskarn') {
+      // ---- BOSS DUNGEON: 2 fase (charge + stomp, lalu root trap & summon) ----
+      if (!this.phase) this.phase = 1;
+      if (this.phase === 1 && this.hp <= this.maxHp * 0.5) {
+        this.phase = 2;
+        scene.onBossPhase(this, 2);
+      }
+      const teleMs = this.phase === 2 ? 620 : 900;
+      const restMs = this.phase === 2 ? 620 : 950;
+      const chargeSpd = this.phase === 2 ? 430 : 350;
+
+      if (this.state === 'wander' || this.state === 'chase') {
+        if (dist < 560) {
+          this.state = 'tele';
+          this.stateUntil = time + teleMs;
+          this.setVelocity(0, 0);
+          this.setTint(0xffaa66);
+          scene.floatText(this.x, this.y - 46, 'GRRRAAH!', '#ffcc66');
+          sfx.play('chop');
+        } else {
+          this.setVelocity((p.x > this.x ? 1 : -1) * this.def.speed, 0);
+        }
+      }
+      if (this.state === 'tele' && time >= this.stateUntil) {
+        this.clearTint();
+        this.state = 'charge';
+        this.stateUntil = time + 560;
+        this.chargeAng = Math.atan2(p.y - this.y, p.x - this.x);
+        this.setVelocity(Math.cos(this.chargeAng) * chargeSpd, Math.sin(this.chargeAng) * chargeSpd);
+        sfx.play('dash');
+      } else if (this.state === 'charge' && time >= this.stateUntil) {
+        this.setVelocity(0, 0);
+        this.state = 'rest';
+        this.stateUntil = time + restMs;
+        // hentakan AoE saat berhenti
+        scene.bossStomp(this);
+      } else if (this.state === 'rest' && time >= this.stateUntil) {
+        this.state = 'wander';
+        if (this.phase === 2 && Math.random() < 0.7) {
+          scene.spawnRootTrap(p.x + (Math.random() * 80 - 40), p.y + (Math.random() * 80 - 40));
+        }
       }
     }
   }

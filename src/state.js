@@ -115,6 +115,7 @@ export class GameState {
       range: w ? w.range : FISTS.range,
       cd: w ? w.cd : FISTS.cd,
       regen: ch && ch.regen ? ch.regen : 0,
+      goldPct: ch && ch.goldPct ? ch.goldPct : 0,
       atkPct,
     };
     return base;

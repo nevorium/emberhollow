@@ -208,17 +208,27 @@ if (hx) {
 check('klik slot hotbar tidak error', true);
 
 // 5) tebang pohon: teleport di samping pohon lalu klik
-const chop = await S(() => {
+// pilih pohon yang kanan-kirinya lega biar player tidak terdesak collider
+await S(() => {
   const sc = window.__game.scene.getScene('game');
-  const t = sc.trees.getChildren().find((x) => x.active);
-  sc.player.setPosition(t.x + 40, t.y);
+  const trees = sc.trees.getChildren().filter((x) => x.active);
+  let best = trees[0],
+    bestScore = -1;
+  for (const t of trees) {
+    const crowded = trees.filter((o) => o !== t && Math.hypot(o.x - t.x, o.y - t.y) < 70).length;
+    const inMap = t.x > 200 && t.x < 2900 && t.y > 200 && t.y < 2100;
+    const score = (inMap ? 0 : -5) - crowded;
+    if (score > bestScore) {
+      bestScore = score;
+      best = t;
+    }
+  }
+  sc.player.setPosition(best.x + 44, best.y + 2);
   sc.state.player.x = sc.player.x;
   sc.state.player.y = sc.player.y;
-  const cam = sc.cameras.main;
-  return { x: t.x - cam.scrollX, y: t.y - cam.scrollY };
 });
-await page.waitForTimeout(250);
-for (let i = 0; i < 6; i++) {
+await page.waitForTimeout(900);
+for (let i = 0; i < 14; i++) {
   const p = await S(() => {
     const sc = window.__game.scene.getScene('game');
     const t = sc.trees
@@ -233,9 +243,9 @@ for (let i = 0; i < 6; i++) {
   });
   if (!p) break;
   await page.mouse.click(p.x, p.y);
-  await page.waitForTimeout(320);
+  await page.waitForTimeout(340);
 }
-await page.waitForTimeout(2000);
+await page.waitForTimeout(2600);
 const wood = await S(() => window.__game.scene.getScene('game').state.countItem('wood'));
 check('tebang pohon dapat wood', wood > 0, `wood=${wood}`);
 
@@ -556,6 +566,246 @@ if (hutOk === true) {
   check('rekrut villager berhasil (jadi penduduk)', recruited.recruited === true, JSON.stringify(recruited));
   await page.screenshot({ path: '/tmp/s3-recruit.png' });
 }
+
+// 11d) DUNGEON M4 — Rootmaw Burrow
+const burrow = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const b = sc.burrow;
+  if (!b) return null;
+  sc.player.setPosition(b.x, b.y + 46);
+  return { x: b.x, y: b.y };
+});
+check('pintu masuk Rootmaw Burrow ada di dunia', !!burrow, JSON.stringify(burrow));
+await page.waitForTimeout(400);
+await page.keyboard.press('e');
+await page.waitForTimeout(900);
+const inD1 = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  return {
+    inDungeon: !!sc.inDungeon,
+    floor: sc.dungeonFloor,
+    rooms: sc.dungeon ? sc.dungeon.rooms.map((r) => r.kind) : [],
+    layer: !!sc.dungeonLayer,
+    props: sc.dungeonProps ? sc.dungeonProps.getChildren().length : 0,
+    timeT: sc.state.time.t,
+  };
+});
+check('E di burrow masuk dungeon lantai 1', inD1.inDungeon && inD1.floor === 1, JSON.stringify(inD1.rooms));
+check(
+  'dungeon punya >= 6 kamar + kamar tangga',
+  inD1.rooms.length >= 6 && inD1.rooms.includes('stairs'),
+  inD1.rooms.join('|')
+);
+check('tilemap & properti dungeon terbentuk', inD1.layer && inD1.props > 0, `props=${inD1.props}`);
+
+// dinding dungeon solid + posisi pemain bebas (bukan snap tile)
+const wallInfo = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const d = sc.dungeon;
+  // cari tile dinding, taruh pemain di sebelah kiri lalu dorong ke kanan
+  // cari dinding yang di sebelah kirinya BUKAN dinding (biar pemain tidak spawn di dalam tembok)
+  let wx = -1,
+    wy = -1;
+  for (let y = 2; y < d.h - 2 && wx < 0; y++) {
+    for (let x = 2; x < d.w - 2; x++) {
+      if (d.grid[y][x] === 2 && d.grid[y][x - 1] !== 2) {
+        wx = x;
+        wy = y;
+        break;
+      }
+    }
+  }
+  if (wx < 0) return null;
+  sc.player.setPosition((wx - 1.2) * 32, (wy + 0.5) * 32);
+  return { wx, wy, x: sc.player.x };
+});
+await page.waitForTimeout(200);
+await page.keyboard.down('d');
+await page.waitForTimeout(900);
+await page.keyboard.up('d');
+const wallBlock = await S((w) => {
+  const sc = window.__game.scene.getScene('game');
+  return { x: sc.player.x, limit: w.wx * 32 };
+}, wallInfo);
+check('dinding dungeon memblokir pemain', wallInfo && wallBlock.x < wallBlock.limit + 20, JSON.stringify(wallBlock));
+
+// waktu desa berhenti saat di dungeon
+const t0 = await S(() => window.__game.scene.getScene('game').state.time.t);
+await page.waitForTimeout(1600);
+const t1 = await S(() => window.__game.scene.getScene('game').state.time.t);
+check('waktu desa BERHENTI di dungeon', Math.abs(t1 - t0) < 0.05, `${t0.toFixed(2)} → ${t1.toFixed(2)}`);
+
+// bunuh semua musuh kamar tempur pertama → room cleared + gold naik
+const combat = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const rm = sc.dungeon.rooms.find((r) => r.kind === 'combat');
+  if (!rm) return 'tidak ada kamar tempur';
+  sc.player.setPosition((rm.cx + 0.5) * 32, (rm.cy + 0.5) * 32);
+  const g0 = sc.state.gold;
+  rm.enemies.forEach((e) => e.active && e.hit(99999, sc.player.x, sc.player.y, true));
+  return { n: rm.enemies.length, g0, cleared: rm.cleared, gold: sc.state.gold };
+});
+await page.waitForTimeout(700);
+const cleared = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const rm = sc.dungeon.rooms.find((r) => r.kind === 'combat');
+  return { cleared: !!rm.cleared, alive: rm.enemies.filter((e) => e.active).length, gold: sc.state.gold };
+});
+check('kamar tempur bisa dibersihkan (reward jalan)', cleared.cleared === true, JSON.stringify(cleared));
+
+// peti bisa dibuka
+const chest = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const c = sc.dungeonProps.getChildren().find((p) => p.getData('kind') === 'chest');
+  if (!c) return null;
+  sc.player.setPosition(c.x, c.y + 26);
+  return { x: c.x, y: c.y };
+});
+if (chest) {
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await page.waitForTimeout(500);
+  const opened = await S(() => {
+    const sc = window.__game.scene.getScene('game');
+    return sc.dungeonProps.getChildren().filter((p) => p.getData('kind') === 'chest_open').length;
+  });
+  check('peti dungeon terbuka', opened > 0, `open=${opened}`);
+} else {
+  check('peti dungeon terbuka', false, 'peti tidak ketemu (rng kamar)');
+}
+
+// turun ke lantai 2 lewat tangga
+const stairs = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const st = sc.dungeonProps.getChildren().find((p) => p.getData('kind') === 'stairs');
+  if (!st) return null;
+  sc.player.setPosition(st.x, st.y + 24);
+  return { x: st.x, y: st.y };
+});
+check('tangga turun ada', !!stairs);
+if (stairs) {
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await page.waitForTimeout(900);
+  const f2 = await S(() => {
+    const sc = window.__game.scene.getScene('game');
+    return { floor: sc.dungeonFloor, rooms: sc.dungeon.rooms.map((r) => r.kind), boss: !!sc.dungeon.boss };
+  });
+  check('turun ke lantai 2 (ada kamar boss)', f2.floor === 2 && f2.boss, f2.rooms.join('|'));
+}
+
+// masuk kamar boss → Tuskarn muncul + boss bar
+const bossInfo = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const rm = sc.dungeon && sc.dungeon.boss;
+  if (!rm) return null;
+  sc.player.setPosition((rm.cx + 0.5) * 32, (rm.cy + 3.5) * 32);
+  return { cx: rm.cx, cy: rm.cy };
+});
+await page.waitForTimeout(1200);
+const bossUp = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const b = sc.enemies.getChildren().find((e) => e.type === 'tuskarn' && e.active);
+  return { spawned: !!b, hp: b ? b.hp : 0, max: b ? b.maxHp : 0, bar: sc.ui.bossCont.visible, phase: b ? b.phase : 0 };
+});
+check('boss Tuskarn spawn saat masuk sarang', bossUp.spawned === true, JSON.stringify(bossUp));
+check('boss bar tampil', bossUp.bar === true);
+
+// fase 2 (HP <= 50%) → summon + phase berubah
+const phase2 = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const b = sc.enemies.getChildren().find((e) => e.type === 'tuskarn' && e.active);
+  if (!b) return null;
+  b.hp = Math.floor(b.maxHp * 0.45);
+  b.update(sc.time.now, 16);
+  return { phase: b.phase, boars: sc.enemies.getChildren().filter((e) => e.type === 'boar' && e.active).length };
+});
+await page.waitForTimeout(400);
+check('Tuskarn masuk FASE 2 (summon Tuskboar)', phase2 && phase2.phase === 2, JSON.stringify(phase2));
+
+// bunuh boss → pedestal artifact muncul
+const killBoss = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const b = sc.enemies.getChildren().find((e) => e.type === 'tuskarn' && e.active);
+  if (!b) return 'no boss';
+  b.hit(999999, sc.player.x, sc.player.y, true);
+  return 'ok';
+});
+await page.waitForTimeout(1200);
+const afterBoss = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  return {
+    pedestal: sc.dungeonProps.getChildren().some((p) => p.getData('kind') === 'pedestal'),
+    portal: sc.dungeonProps.getChildren().some((p) => p.getData('kind') === 'portal'),
+    tusk: sc.state.countItem('tuskarn_tusk'),
+    cleared: !!sc.state.flags.dungeonCleared,
+    kills: sc.state.flags.tuskarnKills || 0,
+  };
+});
+check(
+  "Tuskarn tumbang → Tuskarn's Tusk + flag cleared",
+  afterBoss.tusk > 0 && afterBoss.cleared,
+  JSON.stringify(afterBoss)
+);
+check('pedestal artifact & portal keluar muncul', afterBoss.pedestal && afterBoss.portal, JSON.stringify(afterBoss));
+
+// ambil artifact lewat panel
+const pedPos = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const p = sc.dungeonProps.getChildren().find((x) => x.getData('kind') === 'pedestal');
+  if (!p) return null;
+  sc.player.setPosition(p.x, p.y + 26);
+  return { x: p.x, y: p.y };
+});
+if (pedPos) {
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await page.waitForTimeout(700);
+  const panel = await S(() => !!window.__game.scene.getScene('game').ui.panels.artifact);
+  check('panel pilih artifact terbuka', panel === true);
+  const pick = await btnPos('artifact', 'Ambil', 0);
+  const before = await S(() => (window.__game.scene.getScene('game').state.flags.artifacts || []).length);
+  if (pick) {
+    await page.mouse.click(pick.x, pick.y);
+    await page.waitForTimeout(600);
+  }
+  const after = await S(() => {
+    const sc = window.__game.scene.getScene('game');
+    return { artifacts: sc.state.flags.artifacts || [], panel: !!sc.ui.panels.artifact };
+  });
+  check('artifact terambil & tercatat', after.artifacts.length > before, JSON.stringify(after));
+}
+
+// keluar dungeon lewat portal
+const portalPos = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const p = sc.dungeonProps.getChildren().find((x) => x.getData('kind') === 'portal');
+  if (!p) return null;
+  sc.player.setPosition(p.x, p.y + 24);
+  return { x: p.x, y: p.y };
+});
+if (portalPos) {
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await page.waitForTimeout(1200);
+}
+const backHome = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  return {
+    inDungeon: !!sc.inDungeon,
+    layer: !!sc.dungeonLayer,
+    x: Math.round(sc.player.x),
+    y: Math.round(sc.player.y),
+    camW: sc.cameras.main._bounds.width,
+    villageW: sc.villageW,
+  };
+});
+check('keluar dungeon → kembali ke desa', backHome.inDungeon === false && !backHome.layer, JSON.stringify(backHome));
+check(
+  'kamera kembali ke ukuran dunia desa',
+  Math.round(backHome.camW) === Math.round(backHome.villageW),
+  `${backHome.camW} vs ${backHome.villageW}`
+);
 
 // 12) save & load
 const saveOk = await S(() => {

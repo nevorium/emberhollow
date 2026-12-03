@@ -395,6 +395,199 @@ function drawBuildings(scene) {
 }
 
 // ---------- item icon 16x16 ----------
+
+// ---------- dungeon Rootmaw Burrow ----------
+function drawDungeon(scene) {
+  // tileset dungeon: slot 0 dummy, 1 lantai, 2 dinding, 3 lantai berlumut, 4 lantai retak, 5 pit
+  tex(scene, 'tiles_d', TILE * 6, TILE, (c) => {
+    R(c, 0, 0, 32, 32, '#4a4038'); // slot 0 (tidak dipakai)
+    // 1 lantai batu (lebih terang biar kamar kebaca)
+    R(c, 32, 0, 32, 32, '#7a6e60');
+    for (const [x, y] of [
+      [3, 4],
+      [12, 2],
+      [21, 7],
+      [6, 14],
+      [17, 11],
+      [26, 18],
+      [9, 24],
+      [20, 27],
+      [28, 25],
+      [14, 29],
+    ]) {
+      R(c, 32 + x, y, 3, 2, '#6f6457');
+    }
+    R(c, 32, 0, 32, 1, '#8c8070');
+    R(c, 32, 15, 32, 1, '#5f564b');
+    R(c, 47, 0, 1, 32, '#5f564b');
+    // 2 dinding batu (gelap + bingkai atas terang = jelas mana tembok)
+    R(c, 64, 0, 32, 32, '#221c18');
+    for (let y = 0; y < 32; y += 8) {
+      R(c, 64, y, 32, 1, '#100c0a');
+      for (let x = y % 16 === 0 ? 0 : 8; x < 32; x += 16) R(c, 64 + x, y, 1, 8, '#100c0a');
+      R(c, 64, y + 1, 32, 2, '#332a23');
+    }
+    R(c, 64, 0, 32, 2, '#4a3d31');
+    // 3 lantai berlumut
+    R(c, 96, 0, 32, 32, '#4f5a48');
+    for (const [x, y] of [
+      [4, 6],
+      [14, 3],
+      [23, 10],
+      [8, 18],
+      [18, 21],
+      [26, 27],
+      [11, 27],
+    ])
+      R(c, 96 + x, y, 4, 3, '#5f6d52');
+    R(c, 96, 0, 32, 1, '#63705a');
+    // 4 lantai retak
+    R(c, 128, 0, 32, 32, '#584d44');
+    c.strokeStyle = '#40372f';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(128, 4);
+    c.lineTo(140, 12);
+    c.lineTo(134, 22);
+    c.lineTo(150, 30);
+    c.moveTo(140, 12);
+    c.lineTo(156, 8);
+    c.lineTo(158, 18);
+    c.stroke();
+    // 5 pit (lubang)
+    R(c, 160, 0, 32, 32, '#221d19');
+    R(c, 160, 0, 32, 4, '#3a322b');
+    R(c, 160, 28, 32, 4, '#3a322b');
+    R(c, 160, 0, 4, 32, '#3a322b');
+    R(c, 188, 0, 4, 32, '#3a322b');
+  });
+
+  // entrance di dunia luar
+  tex(scene, 'b_burrow', 72, 56, (c) => {
+    R(c, 2, 26, 68, 28, '#5a4a30');
+    R(c, 8, 18, 56, 12, '#6b5936');
+    // lubang
+    R(c, 16, 22, 40, 30, '#1b1510');
+    R(c, 20, 26, 32, 22, '#0d0a07');
+    R(c, 24, 44, 24, 6, '#2b2014');
+    // akar
+    R(c, 10, 16, 4, 14, '#3f3118');
+    R(c, 58, 14, 4, 18, '#3f3118');
+    R(c, 30, 10, 3, 10, '#3f3118');
+    R(c, 44, 8, 3, 12, '#3f3118');
+    R(c, 12, 40, 8, 3, '#3f3118');
+    // tanduk penanda
+    R(c, 30, 2, 4, 8, '#e6ddc8');
+    R(c, 40, 2, 4, 8, '#e6ddc8');
+  });
+
+  // peti
+  tex(scene, 'd_chest', 30, 26, (c) => {
+    R(c, 2, 10, 26, 14, '#8a5f38');
+    R(c, 2, 6, 26, 8, '#a5733f');
+    R(c, 2, 10, 26, 2, '#6b4527');
+    R(c, 12, 10, 6, 8, '#e8c84e');
+    R(c, 13, 12, 4, 4, '#c9a227');
+    R(c, 2, 22, 26, 2, '#5e3d22');
+  });
+  tex(scene, 'd_chest_open', 30, 26, (c) => {
+    R(c, 2, 12, 26, 12, '#8a5f38');
+    R(c, 2, 2, 26, 8, '#a5733f');
+    R(c, 6, 12, 18, 8, '#3a2a18');
+    R(c, 8, 14, 14, 4, '#e8c84e');
+  });
+  // shrine istirahat
+  tex(scene, 'd_shrine', 34, 40, (c) => {
+    R(c, 4, 34, 26, 6, '#6b6158');
+    R(c, 8, 28, 18, 8, '#7d7268');
+    R(c, 12, 10, 10, 20, '#8e8478');
+    R(c, 14, 14, 6, 12, '#a89d90');
+    R(c, 15, 16, 4, 4, '#8ce87f');
+    R(c, 13, 6, 8, 6, '#cf9ff5');
+    R(c, 15, 2, 4, 5, '#e8d8ff');
+  });
+  // tangga turun
+  tex(scene, 'd_stairs', 44, 36, (c) => {
+    R(c, 2, 4, 40, 30, '#14100c');
+    for (let i = 0; i < 5; i++) {
+      R(c, 4 + i * 2, 6 + i * 5, 36 - i * 4, 5, i % 2 ? '#9a8c7a' : '#b3a68f');
+      R(c, 4 + i * 2, 6 + i * 5, 36 - i * 4, 1, '#cfc3a8');
+    }
+    R(c, 2, 2, 40, 3, '#cfc3a8');
+    R(c, 2, 33, 40, 2, '#6b6158');
+  });
+  // pedestal artifact
+  tex(scene, 'd_pedestal', 28, 40, (c) => {
+    R(c, 4, 34, 20, 6, '#6b6158');
+    R(c, 7, 24, 14, 10, '#7d7268');
+    R(c, 9, 10, 10, 14, '#8e8478');
+    R(c, 11, 6, 6, 6, '#cf9ff5');
+    R(c, 12, 7, 4, 4, '#f0e0ff');
+    R(c, 10, 2, 8, 4, '#e8d8ff');
+  });
+  // kandang tawanan
+  tex(scene, 'd_cage', 38, 38, (c) => {
+    R(c, 2, 2, 34, 34, 'rgba(0,0,0,0)');
+    R(c, 2, 2, 34, 3, '#8a8a92');
+    R(c, 2, 32, 34, 3, '#8a8a92');
+    for (let x = 4; x < 36; x += 6) R(c, x, 4, 2, 29, '#9a9aa2');
+    R(c, 14, 12, 10, 12, '#3a2c22');
+    R(c, 16, 14, 6, 8, '#d9a06e');
+  });
+  // root trap
+  tex(scene, 'd_root', 34, 18, (c) => {
+    c.strokeStyle = '#5a3f20';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(2, 14);
+    c.quadraticCurveTo(10, 2, 17, 10);
+    c.quadraticCurveTo(24, 18, 32, 6);
+    c.stroke();
+    R(c, 4, 12, 4, 4, '#6b4c2e');
+    R(c, 15, 6, 4, 5, '#6b4c2e');
+    R(c, 26, 6, 4, 4, '#6b4c2e');
+  });
+  // ayam liar (lucky room)
+  tex(scene, 'd_hen', 22, 20, (c) => {
+    R(c, 6, 8, 12, 10, '#f0f0e0');
+    R(c, 14, 4, 8, 9, '#f7f7ea');
+    R(c, 19, 6, 3, 3, '#e8a33e');
+    R(c, 18, 4, 2, 2, '#e04848');
+    R(c, 16, 8, 2, 2, '#222');
+    R(c, 8, 18, 3, 2, '#d9a06e');
+    R(c, 13, 18, 3, 2, '#d9a06e');
+    R(c, 3, 6, 4, 8, '#e8e8d8');
+  });
+  // boss Tuskarn
+  tex(scene, 'e_tuskarn', 72, 58, (c) => {
+    R(c, 8, 22, 50, 26, '#6b4a2c'); // badan
+    R(c, 10, 18, 46, 10, '#7c5834');
+    // duri di punggung
+    for (const x of [16, 26, 36, 46]) {
+      R(c, x, 10, 5, 10, '#c9b06a');
+      R(c, x + 1, 6, 3, 6, '#e0cb8a');
+    }
+    // kepala
+    R(c, 48, 26, 20, 20, '#7c5834');
+    R(c, 60, 34, 12, 10, '#8a5f38');
+    R(c, 66, 36, 4, 5, '#9c6f42');
+    R(c, 60, 29, 3, 3, '#111');
+    R(c, 55, 28, 3, 3, '#e04848');
+    // taring besar
+    R(c, 62, 38, 4, 10, '#f2ecd8');
+    R(c, 66, 34, 3, 8, '#f2ecd8');
+    R(c, 58, 44, 4, 8, '#e8e0c8');
+    // kaki
+    R(c, 12, 46, 8, 10, '#4a3018');
+    R(c, 24, 47, 8, 9, '#4a3018');
+    R(c, 38, 47, 8, 9, '#4a3018');
+    R(c, 50, 46, 8, 10, '#4a3018');
+    // akar di badan (phase marker)
+    R(c, 14, 30, 20, 3, '#4f6a34');
+    R(c, 30, 24, 3, 12, '#4f6a34');
+  });
+}
+
 const ICONS = {
   i_wood: (c) => {
     R(c, 2, 6, 12, 5, '#7a5230');
@@ -421,6 +614,34 @@ const ICONS = {
     R(c, 2, 6, 12, 5, '#e08a3c');
     R(c, 2, 6, 12, 2, '#f0a860');
     R(c, 4, 8, 3, 2, '#b56a28');
+  },
+  i_tusk: (c) => {
+    R(c, 4, 12, 3, 3, '#c9b06a');
+    c.fillStyle = '#f2ecd8';
+    c.beginPath();
+    c.moveTo(5, 13);
+    c.lineTo(12, 1);
+    c.lineTo(14, 3);
+    c.lineTo(8, 14);
+    c.closePath();
+    c.fill();
+  },
+  i_compass: (c) => {
+    R(c, 2, 2, 12, 12, '#6b6158');
+    R(c, 3, 3, 10, 10, '#2b2620');
+    R(c, 7, 4, 2, 8, '#e8c84e');
+    R(c, 4, 7, 8, 2, '#cf9ff5');
+  },
+  i_horn: (c) => {
+    c.fillStyle = '#e6ddc8';
+    c.beginPath();
+    c.moveTo(2, 13);
+    c.lineTo(11, 2);
+    c.lineTo(14, 5);
+    c.lineTo(5, 15);
+    c.closePath();
+    c.fill();
+    R(c, 1, 12, 3, 3, '#8a5f38');
   },
   i_plank: (c) => {
     R(c, 2, 5, 12, 6, '#c9a86a');
@@ -769,6 +990,7 @@ export function makeTextures(scene) {
   drawEnemies(scene);
   drawNature(scene);
   drawBuildings(scene);
+  drawDungeon(scene);
   drawIcons(scene);
   drawFx(scene);
 }

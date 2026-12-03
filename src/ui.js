@@ -64,6 +64,7 @@ export class UI {
     this._buildTutorialBanner();
     this._buildToasts();
     this._buildPeacePrompt();
+    this._buildBossBar();
     this._buildPanels();
     this._bindInput();
     this.refreshAll();
@@ -202,15 +203,24 @@ export class UI {
     // gold
     this.goldIcon.setPosition(948 - 60, 16);
     this.goldText.setText(String(st.gold)).setPosition(948 - 44, 8);
-    // clock
-    const ph = st.phase();
-    const remain = Math.max(0, ph.until - st.time.t);
-    const mm = Math.floor(remain / 60),
-      ss = Math.floor(remain % 60);
-    this.clockText.setText(`Hari ${st.time.day} — ${ph.name} ${mm}:${String(ss).padStart(2, '0')}`);
-    this.phaseText.setText(
-      ph.id === 'night' ? 'BAHAYA: musuh bermunculan!' : ph.id === 'dusk' ? 'Senja... raid akan datang!' : ''
-    );
+    // clock / info dungeon
+    if (s.inDungeon) {
+      this.clockText.setText(`ROOTMAW BURROW — Lantai ${s.dungeonFloor}/2`);
+      const kindCount = s.dungeon ? s.dungeon.rooms.filter((r) => r.cleared).length : 0;
+      const total = s.dungeon ? s.dungeon.rooms.length : 0;
+      this.phaseText.setText(
+        `Waktu desa berhenti • kamar dibersihkan ${kindCount}/${total} • E di tangga untuk keluar`
+      );
+    } else {
+      const ph = st.phase();
+      const remain = Math.max(0, ph.until - st.time.t);
+      const mm = Math.floor(remain / 60),
+        ss = Math.floor(remain % 60);
+      this.clockText.setText(`Hari ${st.time.day} — ${ph.name} ${mm}:${String(ss).padStart(2, '0')}`);
+      this.phaseText.setText(
+        ph.id === 'night' ? 'BAHAYA: musuh bermunculan!' : ph.id === 'dusk' ? 'Senja... raid akan datang!' : ''
+      );
+    }
   }
 
   setHint(t) {
@@ -219,7 +229,7 @@ export class UI {
 
   // ================= toast =================
   _buildToasts() {
-    this.toastCont = this.scene.add.container(950, 152).setScrollFactor(0).setDepth(300); // di bawah banner tutorial
+    this.toastCont = this.scene.add.container(950, 152).setScrollFactor(0).setDepth(190); // di bawah panel (200), di atas banner
     this.toasts = [];
   }
   toast(text, color = C.text, dur = 3200) {
@@ -332,6 +342,38 @@ export class UI {
     this.highlightG.clear();
     this.highlightG.lineStyle(3, 0xffd968, a);
     this.highlightG.strokeRect(r.x - r.w / 2, r.y - r.h / 2, r.w, r.h);
+  }
+
+  // ================= boss bar (dungeon) =================
+  _buildBossBar() {
+    const s = this.scene;
+    this.bossCont = s.add.container(480, 112).setScrollFactor(0).setDepth(105).setVisible(false);
+    this.bossName = s.add.text(0, -14, '', TXT(12, '#f0c0ff')).setOrigin(0.5, 0);
+    this.bossBg = s.add.graphics();
+    this.bossCont.add(this.bossBg);
+    this.bossCont.add(this.bossName);
+  }
+  showBoss(name, hp, maxHp) {
+    if (!this.bossCont) return;
+    this.bossCont.setVisible(true);
+    this.bossName.setText(`${name}   ${Math.max(0, Math.ceil(hp))}/${maxHp}`);
+    const w = 420,
+      h = 12,
+      x = -w / 2,
+      y = 2;
+    const g = this.bossBg;
+    g.clear();
+    rr(g, x - 3, y - 3, w + 6, h + 6, 4, 0x140a1c, C.border, 1);
+    g.fillStyle(0x2a1a34, 1);
+    g.fillRect(x, y, w, h);
+    const ratio = Math.max(0, Math.min(1, hp / maxHp));
+    g.fillStyle(0xd05ae0, 1);
+    g.fillRect(x, y, w * ratio, h);
+    g.fillStyle(0xf7b0ff, 1);
+    g.fillRect(x, y, w * ratio, 3);
+  }
+  hideBoss() {
+    if (this.bossCont) this.bossCont.setVisible(false);
   }
 
   // ================= tombol =================
@@ -796,6 +838,59 @@ export class UI {
       cont.add(btn);
       y += 56;
     }
+    sfx.play('ui');
+  }
+
+  // ================= panel: ARTIFACT (1 dari 2) =================
+  openArtifactChoice(options, onPick) {
+    this.closeAllPanels();
+    const s = this.scene;
+    const w = 620,
+      h = 300;
+    const cont = this._panel('artifact', w, h, 'ARTIFACT CHAMBER — pilih satu relic');
+    cont.add(
+      s.add
+        .text(
+          -w / 2 + 20,
+          -h / 2 + 40,
+          'Relic ini permanen untuk save-mu. Yang tidak dipilih bisa didapat di run berikutnya.',
+          TXT(10, C.dim)
+        )
+        .setScrollFactor(0)
+        .setWordWrapWidth(w - 40)
+    );
+    const cardW = 250,
+      cardH = 150;
+    options.forEach((key, i) => {
+      const def = ITEMS[key];
+      const cx = -cardW - 8 + i * (cardW + 16);
+      const g = s.add.graphics();
+      rr(g, cx, -10, cardW, cardH, 8, C.slot, C.border, 1.5);
+      cont.add(g);
+      cont.add(
+        s.add
+          .image(cx + cardW / 2, 26, def.icon)
+          .setScale(2.6)
+          .setScrollFactor(0)
+      );
+      cont.add(
+        s.add
+          .text(cx + 12, 56, def.name, TXT(12, C.gold))
+          .setScrollFactor(0)
+          .setWordWrapWidth(cardW - 24)
+      );
+      cont.add(
+        s.add
+          .text(cx + 12, 74, def.desc || '', TXT(9, C.dim))
+          .setScrollFactor(0)
+          .setWordWrapWidth(cardW - 24)
+      );
+      const btn = this._button(cx + cardW / 2, 18 + cardH - 26, 140, 24, `Ambil`, () => {
+        this.closePanel('artifact');
+        onPick(key);
+      });
+      cont.add(btn);
+    });
     sfx.play('ui');
   }
 

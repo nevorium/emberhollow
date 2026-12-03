@@ -28,8 +28,30 @@ import { buildWorld, restoreBuildings, placeBuildingSprite, updateCropSprite, ca
 import { Player, Enemy, Villager, Drop, bondRank, BOND_THRESHOLDS } from '../entities.js';
 import { UI } from '../ui.js';
 import { Tutorial } from '../tutorial.js';
+import { DGID, ROOM_LABEL } from '../dungeon.js';
+import {
+  buildFloor,
+  teardownDungeon,
+  purgeDungeonColliders,
+  updateDungeon,
+  interactProp,
+  roomCleared,
+  openChest,
+} from '../dungeon-runtime.js';
 
 const REACH = 46;
+const DUNGEON_PROP_KINDS = new Set([
+  'portal',
+  'stairs',
+  'chest',
+  'vein',
+  'dungeon_bush',
+  'shrine',
+  'cage',
+  'hen',
+  'rune',
+  'pedestal',
+]);
 
 export default class GameScene extends Phaser.Scene {
   constructor() {
@@ -132,6 +154,18 @@ export default class GameScene extends Phaser.Scene {
     this.queenSpawned = false;
     this.cropCheckT = 0;
 
+    // ---------- dungeon (M4) ----------
+    this.villageW = this.mapW;
+    this.villageH = this.mapH;
+    this.inDungeon = false;
+    this.dungeonFloor = 0;
+    this.dungeon = null;
+    this.dungeonProps = null;
+    this.boss = null;
+    this._rootTraps = [];
+    this._villagePos = null;
+    this._dungeonEnteredAt = 0;
+
     // ---------- input ----------
     this.input.on('pointerdown', (p) => {
       if (p.rightButtonDown()) {
@@ -174,6 +208,7 @@ export default class GameScene extends Phaser.Scene {
       delay: 30000,
       loop: true,
       callback: () => {
+        if (this.inDungeon) return; // dungeon tidak diautosave (posisi tak valid di dunia desa)
         saveGame(this.state);
         this.ui.toast('Autosave tersimpan.', '#9aa4c0', 1500);
       },
@@ -220,27 +255,36 @@ export default class GameScene extends Phaser.Scene {
       this._updateCrops((dt * 500) / 16.666);
     }
 
-    // waktu & fase
-    const prevPhase = st.phase().id;
-    st.advanceTime(dt);
-    const ph = st.phase();
-    if (ph.id !== prevPhase) this._onPhaseEnter(ph);
-    this.lastPhase = ph.id;
-    // darkness follows player (screen coords)
     const cam = this.cameras.main;
-    this.dark.setPosition(this.player.x - cam.scrollX, this.player.y - cam.scrollY);
-    this.dark.setAlpha(ph.dark);
+    if (this.inDungeon) {
+      // DI DUNGEON: waktu desa berhenti (GDD §3 — Village Clock pause), tidak ada raid
+      updateDungeon(this, time, delta);
+      this._updateRootTraps(time);
+      this.dark.setPosition(this.player.x - cam.scrollX, this.player.y - cam.scrollY);
+      this.dark.setAlpha(0.38);
+      this.ui.setHint(this._dungeonHint());
+    } else {
+      // waktu & fase
+      const prevPhase = st.phase().id;
+      st.advanceTime(dt);
+      const ph = st.phase();
+      if (ph.id !== prevPhase) this._onPhaseEnter(ph);
+      this.lastPhase = ph.id;
+      // darkness follows player (screen coords)
+      this.dark.setPosition(this.player.x - cam.scrollX, this.player.y - cam.scrollY);
+      this.dark.setAlpha(ph.dark);
 
-    // ambient spawn (siang)
-    this.ambientT -= delta;
-    if (this.ambientT <= 0) {
-      this.ambientT = 18000;
-      if ((ph.id === 'day' || ph.id === 'dawn') && this.enemies.countActive() < 4 && !this.raidActive) {
-        const a = Math.random() * Math.PI * 2;
-        const d = 380 + Math.random() * 200;
-        const x = this.player.x + Math.cos(a) * d,
-          y = this.player.y + Math.sin(a) * d;
-        this.spawnEnemy(Math.random() < 0.7 ? 'slime' : 'boar', x, y, 1, false);
+      // ambient spawn (siang)
+      this.ambientT -= delta;
+      if (this.ambientT <= 0) {
+        this.ambientT = 18000;
+        if ((ph.id === 'day' || ph.id === 'dawn') && this.enemies.countActive() < 4 && !this.raidActive) {
+          const a = Math.random() * Math.PI * 2;
+          const d = 380 + Math.random() * 200;
+          const x = this.player.x + Math.cos(a) * d,
+            y = this.player.y + Math.sin(a) * d;
+          this.spawnEnemy(Math.random() < 0.7 ? 'slime' : 'boar', x, y, 1, false);
+        }
       }
     }
 
@@ -266,7 +310,7 @@ export default class GameScene extends Phaser.Scene {
       hotbarSwitches: st.flags.hotbarSwitches || 0,
     });
     this.ui.updateHighlight(time);
-    this._updateHint();
+    if (!this.inDungeon) this._updateHint();
 
     // hand weapon follow
     const aim = this._aimAngle();
@@ -295,6 +339,7 @@ export default class GameScene extends Phaser.Scene {
       ...this.bushes.getChildren(),
       ...this.plots,
       ...this.dropsGroup.getChildren(),
+      ...(this.inDungeon && this.dungeonProps ? this.dungeonProps.getChildren() : []),
     ];
     let best = null,
       bestD = 60;
@@ -314,6 +359,7 @@ export default class GameScene extends Phaser.Scene {
       else if (kind === 'bush') this._pickBush(best);
       else if (kind === 'plot') this._plotInteract(best.getData('b'));
       else if (best instanceof Drop) this._collectDrop(best);
+      else if (this.inDungeon && DUNGEON_PROP_KINDS.has(kind)) interactProp(this, best);
       return;
     }
     this._attack(Math.atan2(wp.y - p.y, wp.x - p.x));
@@ -422,6 +468,7 @@ export default class GameScene extends Phaser.Scene {
       const loss = Math.floor(st.gold * 0.1);
       st.gold -= loss;
       st.player.hp = Math.floor(st.player.maxHp * 0.5);
+      if (this.inDungeon) this.leaveDungeon('kamu tumbang di dungeon');
       st.player.x = this.hearth.x + 60;
       st.player.y = this.hearth.y + 80;
       this.player.setPosition(st.player.x, st.player.y);
@@ -603,6 +650,23 @@ export default class GameScene extends Phaser.Scene {
   }
 
   spawnEnemy(type, x, y, level = 1, raid = false) {
+    // ---- di dungeon: tilemap-nya lain (dinding batu, bukan air) ----
+    if (this.inDungeon) {
+      const e = new Enemy(this, x, y, type, level, raid);
+      this.enemies.add(e);
+      if (this.dungeonLayer) this.physics.add.collider(e, this.dungeonLayer);
+      if (this.dungeonProps) this.physics.add.collider(e, this.dungeonProps);
+      if (e.def.dungeonBoss) {
+        e.setScale(1.3);
+        e.setDepth(8);
+        const aura = this.add.circle(e.x, e.y, 26, 0xd05ae0, 0.16).setDepth(3);
+        aura.setBlendMode(Phaser.BlendModes.ADD);
+        e.aura = aura;
+        sfx.play('bell');
+        this.ui.toast(`${e.def.name} bangkit dari sarangnya!`, '#e6a6ff', 4000);
+      }
+      return e;
+    }
     // pastikan di tile bukan air
     let tx = Phaser.Math.Clamp(Math.floor(x / TILE), 2, MAP_W - 3);
     let ty = Phaser.Math.Clamp(Math.floor(y / TILE), 2, MAP_H - 3);
@@ -630,12 +694,17 @@ export default class GameScene extends Phaser.Scene {
     st.stats.kills++;
     this.tutorialNotify('kill');
     // gold
-    const g = e.def.gold[0] + Math.floor(Math.random() * (e.def.gold[1] - e.def.gold[0] + 1));
+    let g = e.def.gold[0] + Math.floor(Math.random() * (e.def.gold[1] - e.def.gold[0] + 1));
+    const goldPct = st.getStats(this.time.now / 1000).goldPct || 0;
+    if (goldPct > 0) g = Math.round(g * (1 + goldPct / 100));
     st.gold += g;
-    // drops
+    // drops: drop boss yang pasti (chance 1) langsung masuk tas, sisanya jatuh di tanah
     for (const dr of e.def.drops) {
-      if (Math.random() < dr.chance) {
-        const n = dr.n[0] + Math.floor(Math.random() * (dr.n[1] - dr.n[0] + 1));
+      const n = dr.n[0] + Math.floor(Math.random() * (dr.n[1] - dr.n[0] + 1));
+      if (e.def.boss && dr.chance >= 1) {
+        st.addItem(dr.key, n);
+        this.floatText(this.player.x, this.player.y - 40, `+${n} ${ITEMS[dr.key].name}`, '#ffd968');
+      } else if (Math.random() < dr.chance) {
         this._dropItem(e.x, e.y, dr.key, n);
       }
     }
@@ -647,8 +716,16 @@ export default class GameScene extends Phaser.Scene {
       this.floatText(this.player.x, this.player.y - 34, `LEVEL ${st.player.level}!`, '#ffd968');
     }
     this.floatText(e.x, e.y - 24, `+${g}g`, '#ffd968');
-    if (e.def.boss) {
-      this.ui.toast(' Slime Queen tumbang! (Jika ingin menjinakkannya, biarkan HP ≤15% lalu tekan T)', '#cf9ff5', 5000);
+    if (e.def.dungeonBoss) {
+      this._onTuskarnSlain(e);
+    } else if (e.def.boss) {
+      this.ui.toast('Slime Queen tumbang! (Jika ingin menjinakkannya, biarkan HP ≤15% lalu tekan T)', '#cf9ff5', 5000);
+    }
+    // progres kamar dungeon
+    if (this.inDungeon && e.roomRef) {
+      const rm = e.roomRef;
+      rm.enemies = rm.enemies.filter((x) => x !== e);
+      if (rm.enemies.filter((x) => x.active).length === 0) roomCleared(this, rm);
     }
   }
 
@@ -854,6 +931,27 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
     const p = this.player;
+
+    // ---- DUNGEON: properti terdekat ----
+    if (this.inDungeon) {
+      let bestP = null,
+        bpd = 70;
+      for (const pr of this.dungeonProps.getChildren()) {
+        if (!pr.active) continue;
+        const d = Math.hypot(pr.x - p.x, pr.y - p.y);
+        if (d < bpd) {
+          bpd = d;
+          bestP = pr;
+        }
+      }
+      if (bestP) {
+        interactProp(this, bestP);
+        return;
+      }
+      this.ui.openInventory();
+      return;
+    }
+
     // villager terdekat → dialog
     let bestV = null,
       bd = 56;
@@ -880,6 +978,10 @@ export default class GameScene extends Phaser.Scene {
     }
     if (bestB) {
       const t = bestB.getData('btype');
+      if (t === 'burrow') {
+        this.enterDungeon(1);
+        return;
+      }
       if (t === 'workbench') {
         this.ui.openCrafting();
         return;
@@ -928,6 +1030,7 @@ export default class GameScene extends Phaser.Scene {
         workbench: 'Workbench (E/C — crafting)',
         storehouse: 'Storehouse (E — storage)',
         hearth_hall: 'Hearth Hall (E — info desa)',
+        burrow: 'Masuk ROOTMAW BURROW (dungeon Rank 1)',
       }[t];
       if (label) {
         this.ui.setHint(`E — ${label}`);
@@ -1241,6 +1344,255 @@ export default class GameScene extends Phaser.Scene {
   }
 
   // ==========================================================
+  // DUNGEON: Rootmaw Burrow (M4)
+  // ==========================================================
+  enterDungeon(floor = 1) {
+    if (this.inDungeon) return;
+    if (this.raidActive) {
+      this.ui.toast('Desa sedang diserang! Selesaikan raid dulu sebelum masuk dungeon.', '#e06a6a', 4000);
+      return;
+    }
+    this._villagePos = { x: this.player.x, y: this.player.y };
+    this.inDungeon = true;
+    this.dungeonFloor = floor;
+    this._dungeonEnteredAt = this.time.now;
+    this._rootTraps = [];
+    this.ui.closeAllPanels();
+    this._cancelPlacement();
+    // musuh desa dibersihkan (desa "aman" selama kita di bawah tanah)
+    purgeDungeonColliders(this);
+    this.enemies.getChildren().forEach((e) => {
+      if (e.bar) e.bar.destroy();
+      e.destroy();
+    });
+    buildFloor(this, floor);
+    this.tutorialNotify('dungeon_entered');
+    this.ui.refreshAll();
+  }
+
+  dungeonDescend() {
+    if (!this.inDungeon) return;
+    if (this.dungeonFloor >= 2) {
+      this.ui.toast('Ini lantai terdalam Rootmaw Burrow (Rank 1 = 2 lantai).', '#9aa4c0', 3000);
+      return;
+    }
+    purgeDungeonColliders(this);
+    this.enemies.getChildren().forEach((e) => {
+      if (e.bar) e.bar.destroy();
+      e.destroy();
+    });
+    this.dungeonFloor = 2;
+    buildFloor(this, 2);
+    sfx.play('bell');
+    this.tutorialNotify('dungeon_floor2');
+  }
+
+  leaveDungeon(reason = '') {
+    if (!this.inDungeon) return;
+    const back = this._villagePos || { x: this.hearth.x + 60, y: this.hearth.y + 80 };
+    const awayMs = this.time.now - this._dungeonEnteredAt;
+    this.enemies.getChildren().forEach((e) => {
+      if (e.bar) e.bar.destroy();
+      e.destroy();
+    });
+    teardownDungeon(this);
+    this.inDungeon = false;
+    this.dungeonFloor = 0;
+    this.dungeon = null;
+    this.mapW = this.villageW;
+    this.mapH = this.villageH;
+    this.cameras.main.setBounds(0, 0, this.villageW, this.villageH);
+    this.physics.world.setBounds(0, 0, this.villageW, this.villageH);
+    this.player.setPosition(back.x, back.y);
+    this.player.setVelocity(0, 0);
+    this.state.player.x = back.x;
+    this.state.player.y = back.y;
+    this.dark.setAlpha(this.state.phase().dark);
+    const away = this._awayProduction(awayMs);
+    this.ui.toast(
+      `${reason ? reason.toUpperCase() + ' — ' : ''}kembali ke desa.${away ? ' ' + away : ''}`,
+      away ? '#8ce87f' : '#9aa4c0',
+      4500
+    );
+    saveGame(this.state);
+    this.ui.refreshAll();
+  }
+
+  // village tidak tidur: pekerja menghasilkan 50% selama kita di dungeon (GDD §0)
+  _awayProduction(ms) {
+    const mins = ms / 60000;
+    const workers = this.state.villagers.filter((v) => v.recruited && v.job && v.job !== 'none');
+    if (!workers.length || mins <= 0) return '';
+    const st = this.state;
+    const gains = {};
+    const add = (k, n) => {
+      if (n <= 0) return;
+      st.addItem(k, n);
+      gains[k] = (gains[k] || 0) + n;
+    };
+    for (const w of workers) {
+      const units = Math.min(6, Math.max(1, Math.round(mins * 0.5)));
+      if (w.job === 'lumberjack') add('wood', units);
+      else if (w.job === 'farmer') add('wheat', units);
+      else if (w.job === 'gardener') add('slime_gel', units);
+      else if (w.job === 'guard') add('fiber', units);
+    }
+    const txt = Object.entries(gains)
+      .map(([k, n]) => `+${n} ${ITEMS[k].name}`)
+      .join(', ');
+    return txt ? `Away production 50%: ${txt}.` : '';
+  }
+
+  _dungeonHint() {
+    const p = this.player;
+    let best = null,
+      bd = 70;
+    if (this.dungeonProps) {
+      for (const pr of this.dungeonProps.getChildren()) {
+        if (!pr.active) continue;
+        const d = Math.hypot(pr.x - p.x, pr.y - p.y);
+        if (d < bd) {
+          bd = d;
+          best = pr;
+        }
+      }
+    }
+    if (best) {
+      const k = best.getData('kind');
+      const label = {
+        portal: 'Keluar dari dungeon (kembali ke desa)',
+        stairs: 'Turun ke lantai 2',
+        chest: 'Buka peti',
+        vein: 'Tambang bijih (butuh pickaxe)',
+        dungeon_bush: 'Petik semak',
+        shrine: 'Istirahat & pulihkan HP',
+        cage: 'Bebaskan tawanan',
+        hen: 'Tangkap Meadow Hen (butuh rope)',
+        rune: 'Nyalakan rune kuno',
+        pedestal: 'Ambil ARTIFACT',
+      }[k];
+      return label ? `E — ${label}` : '';
+    }
+    return 'Klik musuh untuk menyerang • SHIFT dash • E di tangga untuk keluar';
+  }
+
+  _updateRootTraps(time) {
+    if (!this._rootTraps || !this._rootTraps.length) return;
+    const p = this.player;
+    for (const t of this._rootTraps) {
+      if (!t.spr || !t.spr.active) continue;
+      if (t.used) continue;
+      if (time < t.armed) continue;
+      if (Math.hypot(t.spr.x - p.x, t.spr.y - p.y) < 34) {
+        t.used = true;
+        const dmg = 8 + this.dungeonFloor * 2;
+        this._damagePlayer(dmg, t.spr.x, t.spr.y);
+        this.floatText(t.spr.x, t.spr.y - 12, 'AKAR!', '#a8d06a');
+        this.tweens.add({ targets: t.spr, alpha: 0, duration: 400, onComplete: () => t.spr.destroy() });
+      }
+    }
+    this._rootTraps = this._rootTraps.filter((t) => t.spr && t.spr.active && !t.used);
+  }
+
+  spawnRootTrap(x, y) {
+    const spr = this.add.image(x, y, 'd_root').setDepth(3).setAlpha(0);
+    this.tweens.add({ targets: spr, alpha: 1, duration: 260 });
+    this._rootTraps.push({ spr, armed: this.time.now + 500, used: false });
+  }
+
+  onBossPhase(e, phase) {
+    if (phase !== 2) return;
+    this.ui.toast('TUSKARN MARAH! Fase 2: memanggil Tuskboar & menebar akar.', '#ff8080', 4500);
+    this.cameras.main.shake(420, 0.008);
+    sfx.play('bell');
+    const rm = e.roomRef;
+    for (let i = 0; i < 2; i++) {
+      const a = Math.PI / 2 + i * Math.PI;
+      const boar = this.spawnEnemy(
+        'boar',
+        e.x + Math.cos(a) * 70,
+        e.y + Math.sin(a) * 50,
+        2 + this.dungeonFloor,
+        false
+      );
+      if (boar && rm) {
+        boar.roomRef = rm;
+        rm.enemies.push(boar);
+      }
+    }
+    for (let i = 0; i < 2; i++) {
+      this.spawnRootTrap(this.player.x + (Math.random() * 90 - 45), this.player.y + (Math.random() * 90 - 45));
+    }
+  }
+
+  bossStomp(e) {
+    const d = Math.hypot(this.player.x - e.x, this.player.y - e.y);
+    const ring = this.add.circle(e.x, e.y, 24, 0xffbb66, 0.28).setDepth(5);
+    this.tweens.add({
+      targets: ring,
+      radius: 110,
+      alpha: 0,
+      duration: 340,
+      onComplete: () => ring.destroy(),
+    });
+    this.cameras.main.shake(160, 0.005);
+    sfx.play('chop');
+    if (d < 108) this._damagePlayer(Math.round(e.atk * 1.1), e.x, e.y);
+  }
+
+  _onTuskarnSlain(e) {
+    const st = this.state;
+    st.flags.tuskarnKills = (st.flags.tuskarnKills || 0) + 1;
+    st.flags.dungeonCleared = true;
+    this.ui.hideBoss();
+    this.boss = null;
+    this.tutorialNotify('tuskarn_slain');
+    sfx.play('level');
+    this.cameras.main.shake(500, 0.01);
+    const rm = e.roomRef;
+    if (rm) {
+      const px = (rm.cx + 0.5) * TILE;
+      const py = (rm.cy + 0.5) * TILE;
+      const ped = this.dungeonProps.create(px, py - 20, 'd_pedestal');
+      ped.setDepth(4);
+      ped.setData({ kind: 'pedestal', roomRef: rm });
+      ped.body.setSize(24, 20);
+      ped.refreshBody();
+      const portal = this.dungeonProps.create(px + 90, py + 40, 'd_stairs');
+      portal.setDepth(4);
+      portal.setData({ kind: 'portal' });
+      portal.body.setSize(30, 20);
+      portal.refreshBody();
+    }
+    this.ui.toast('TUSKARN TUMBANG! Ambil ARTIFACT di pedestal, lalu keluar lewat tangga.', '#ffd968', 6000);
+  }
+
+  openArtifactChoice() {
+    const owned = this.state.flags.artifacts || [];
+    const all = ['mossheart', 'sprout_compass', 'boar_tusk_horn'];
+    let pool = all.filter((k) => !owned.includes(k));
+    if (pool.length < 2) pool = all.slice();
+    // pilih 2 unik
+    const choices = [];
+    while (choices.length < 2 && pool.length) {
+      const i = Math.floor(Math.random() * pool.length);
+      choices.push(pool.splice(i, 1)[0]);
+    }
+    this.ui.openArtifactChoice(choices, (key) => this.pickArtifact(key));
+  }
+
+  pickArtifact(key) {
+    const st = this.state;
+    st.addItem(key, 1);
+    st.flags.artifacts = [...(st.flags.artifacts || []), key];
+    sfx.play('tame');
+    this.ui.toast(`ARTIFACT DIDAPAT: ${ITEMS[key].name}! Equip di slot CHARM (E → drag).`, '#cf9ff5', 6000);
+    this.tutorialNotify('artifact_picked');
+    saveGame(st);
+    this.ui.refreshAll();
+  }
+
+  // ==========================================================
   // UTIL
   // ==========================================================
   floatText(x, y, str, color = '#fff') {
@@ -1256,8 +1608,9 @@ export default class GameScene extends Phaser.Scene {
   }
 
   saveAndQuit() {
-    this.state.player.x = this.player.x;
-    this.state.player.y = this.player.y;
+    const pos = this.inDungeon && this._villagePos ? this._villagePos : { x: this.player.x, y: this.player.y };
+    this.state.player.x = pos.x;
+    this.state.player.y = pos.y;
     this.state.player.hp = Math.max(1, this.state.player.hp);
     saveGame(this.state);
     this.scene.start('title');

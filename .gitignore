@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.log
+
+# scratch dev
+.probe.mjs
+.shot.mjs
+.shot2.mjs
+.shot3.mjs
+.shot4.mjs
+.shot5.mjs
+.shot6.mjs
+.shot7.mjs
+.shot8.mjs
+.shot9.mjs

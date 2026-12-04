@@ -1,0 +1,23 @@
+{
+  "name": "emberhollow",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Emberhollow - web game ala Phaser.js: eksplorasi tile dengan gerak bebas, hotbar, inventaris, armor, senjata, farming, loot, dan rekrut villager.",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173 --strictPort",
+    "build": "vite build",
+    "format": "prettier --write src tools",
+    "smoke": "node tools/smoke-test.mjs",
+    "preview": "vite preview --host 0.0.0.0 --port 5173 --strictPort"
+  },
+  "dependencies": {
+    "phaser": "^3.80.1"
+  },
+  "devDependencies": {
+    "@sparticuz/chromium": "^158.0.0",
+    "playwright-core": "^1.65.2",
+    "prettier": "^3.10.2",
+    "vite": "^5.4.11"
+  }
+}

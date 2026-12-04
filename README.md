@@ -20,45 +20,47 @@ npm run smoke    # uji otomatis end-to-end (butuh Chromium; dev server harus hid
 
 ## Yang sudah jalan (semua teruji otomatis)
 
-| Sistem | Status |
-|---|---|
-| Peta 144×72 tile / 4608×2304 px, 2 region + gerbang + gerak **bebas kontinu** (tidak snap ke tengah tile) | ✅ |
-| Hotbar 9 slot (angka 1–9 / klik) + auto-makan kalau slot sama ditekan 2× | ✅ |
-| Inventaris 30 slot, drag & drop antar panel, tooltip, stack | ✅ |
-| Slot equipment: Weapon · Armor · Charm · Axe · Pickaxe (drag untuk equip) | ✅ |
-| Senjata & mekanik serang: arc attack, crit, jangkauan & cooldown per senjata, dash (SHIFT) | ✅ |
-| Starter kit (50 gold, senjata, tunic, axe, pick, bread, potion, rope, seed, plank/stone/fiber) | ✅ |
-| Tutorial bertahap 21 langkah (muncul sesuai mekanik baru, ada checklist & tombol lewati) | ✅ |
-| Farming: bangun plot → bajak → tanam → tumbuh → panen | ✅ |
-| Looting: drop item + magnet pickup, drop dari musuh/pohon/batu | ✅ |
-| Rekrut villager (1 rumah = 1 penduduk), job, gift, bond ♥, pujian | ✅ |
-| Villager campuran gender: sebagian perempuan (bisa dipuji/"waifuable"), ada laki-laki | ✅ |
-| Bangun bangunan (Workbench, Hut, Storehouse, Farm Plot, Hearth Hall) + ghost preview & validasi tempat | ✅ |
-| Crafting (Workbench, B/C), resep bertingkat (plank → copper gear → dst.) | ✅ |
-| Day/night 480 detik + siege malam, boss **Slime Queen** yield di ≤15% HP | ✅ |
-| Offer Peace (T) → tame leader → jadi penduduk "Gel Gardener" | ✅ |
-| **Dungeon ROOTMAW BURROW** (M4): pintu masuk di utara plaza, 2 lantai, kamar acak dari chunk 15×11 | ✅ |
-| Kamar: entry · combat · gather (urat bijih) · lucky (peti) · captive (tawanan → penduduk) · shrine (rest) · stairs · boss | ✅ |
-| Jam desa **berhenti** di dungeon; gua gelap (vignette) dengan penerangan ambient per kamar | ✅ |
-| Boss **Tuskarn the Thornhide**: fase 1 charge + hentakan, fase 2 (≤50% HP) panggil boar + root trap | ✅ |
-| **Artifact Chamber**: setelah Tuskarn tumbang pilih 1 relic permanen (Mossheart Charm / Sprout Compass / Boar Tusk Horn) | ✅ |
-| Bisa keluar kapan saja lewat `E` di tangga/portal; loot dibawa balik ke desa (loop explore → bring back → build) | ✅ |
-| **Region ASHEN FEN** (M6): timur gerbang batu, tanah abu + rawa (gerak melambat 45%), kabut bergerak | ✅ |
-| Bahan Rank 2: Ashwood Log (pohon mati), Ash Iron Ore (bongkahan besi abu), Fen Reed (gulma rawa) | ✅ |
-| Musuh Rank 2: Bog Wraith (blink), Cinder Boar (charge), elite **Fen Warden** (slam AoE, bar elite) | ✅ |
-| Recipe Rank 2: Ashsteel Blade, Fenweave Cloak, Fen Tonic | ✅ |
-| **Fen Outpost** (waypoint): istirahat = HP penuh + save, lalu fast travel desa ↔ outpost | ✅ |
-| Tumbang di Fen → respawn di outpost (kalau sudah terbuka), bukan di desa | ✅ |
-| **PEDDLER MIRA** (M7): NPC pedagang + gerobak di plaza, beli/jual, stok berganti tiap hari | ✅ |
-| Harga dinamis (±10% per item per hari, deterministik) + markup beli, harga jual naik 12% kalau jalur dagang aktif | ✅ |
-| **Jalur dagang Ashen Fen** (150 gold, butuh Fen Outpost): stok Rank 2 masuk ke pedagang | ✅ |
-| **Kontrak kiriman** harian: bawa N barang → gold + XP, langsung diganti kontrak baru | ✅ |
-| Pedagang tutup gerobak saat malam, buka lagi saat fajar dengan stok & kontrak baru | ✅ |
-| Save/load localStorage (`emberhollow_save_v1`), autosave 30 detik | ✅ |
+| Sistem                                                                                                                    | Status |
+| ------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Peta 144×72 tile / 4608×2304 px, 2 region + gerbang + gerak **bebas kontinu** (tidak snap ke tengah tile)                 | ✅     |
+| Hotbar 9 slot (angka 1–9 / klik) + auto-makan kalau slot sama ditekan 2×                                                  | ✅     |
+| Inventaris 30 slot, drag & drop antar panel, tooltip, stack                                                               | ✅     |
+| Slot equipment: Weapon · Armor · Charm · Axe · Pickaxe (drag untuk equip)                                                 | ✅     |
+| Senjata & mekanik serang: arc attack, crit, jangkauan & cooldown per senjata, dash (SHIFT)                                | ✅     |
+| Starter kit (50 gold, senjata, tunic, axe, pick, bread, potion, rope, seed, plank/stone/fiber)                            | ✅     |
+| Tutorial bertahap 22 langkah (muncul sesuai mekanik baru, ada checklist & tombol lewati)                                  | ✅     |
+| Farming: bangun plot → bajak → tanam → tumbuh → panen                                                                     | ✅     |
+| Looting: drop item + magnet pickup, drop dari musuh/pohon/batu                                                            | ✅     |
+| Rekrut villager (1 rumah = 1 penduduk), job, gift, bond ♥, pujian                                                         | ✅     |
+| Villager campuran gender: sebagian perempuan (bisa dipuji/"waifuable"), ada laki-laki                                     | ✅     |
+| Bangun bangunan (Workbench, Hut, Storehouse, Farm Plot, Hearth Hall) + ghost preview & validasi tempat                    | ✅     |
+| Crafting (Workbench, B/C), resep bertingkat (plank → copper gear → dst.)                                                  | ✅     |
+| Day/night 480 detik + siege malam, boss **Slime Queen** yield di ≤15% HP                                                  | ✅     |
+| Offer Peace (T) → tame leader → jadi penduduk "Gel Gardener"                                                              | ✅     |
+| **Dungeon ROOTMAW BURROW** (M4): pintu masuk di utara plaza, 2 lantai, kamar acak dari chunk 15×11                        | ✅     |
+| Kamar: entry · combat · gather (urat bijih) · lucky (peti) · captive (tawanan → penduduk) · shrine (rest) · stairs · boss | ✅     |
+| Jam desa **berhenti** di dungeon; gua gelap (vignette) dengan penerangan ambient per kamar                                | ✅     |
+| Boss **Tuskarn the Thornhide**: fase 1 charge + hentakan, fase 2 (≤50% HP) panggil boar + root trap                       | ✅     |
+| **Artifact Chamber**: setelah Tuskarn tumbang pilih 1 relic permanen (Mossheart Charm / Sprout Compass / Boar Tusk Horn)  | ✅     |
+| Bisa keluar kapan saja lewat `E` di tangga/portal; loot dibawa balik ke desa (loop explore → bring back → build)          | ✅     |
+| **Region ASHEN FEN** (M6): timur gerbang batu, tanah abu + rawa (gerak melambat 45%), kabut bergerak                      | ✅     |
+| Bahan Rank 2: Ashwood Log (pohon mati), Ash Iron Ore (bongkahan besi abu), Fen Reed (gulma rawa)                          | ✅     |
+| Musuh Rank 2: Bog Wraith (blink), Cinder Boar (charge), elite **Fen Warden** (slam AoE, bar elite)                        | ✅     |
+| Recipe Rank 2: Ashsteel Blade, Fenweave Cloak, Fen Tonic                                                                  | ✅     |
+| **Fen Outpost** (waypoint): istirahat = HP penuh + save, lalu fast travel desa ↔ outpost                                  | ✅     |
+| Tumbang di Fen → respawn di outpost (kalau sudah terbuka), bukan di desa                                                  | ✅     |
+| **PEDDLER MIRA** (M7): NPC pedagang + gerobak di plaza, beli/jual, stok berganti tiap hari                                | ✅     |
+| Harga dinamis (±10% per item per hari, deterministik) + markup beli, harga jual naik 12% kalau jalur dagang aktif         | ✅     |
+| **Jalur dagang Ashen Fen** (150 gold, butuh Fen Outpost): stok Rank 2 masuk ke pedagang                                   | ✅     |
+| **Kontrak kiriman** harian: bawa N barang → gold + XP, langsung diganti kontrak baru                                      | ✅     |
+| Pedagang tutup gerobak saat malam, buka lagi saat fajar dengan stok & kontrak baru                                        | ✅     |
+| **BOND & PARTNER** (M8): rank ♥ 1–5, jalan sore (+45 kalau cocok, sekali/hari), status partner + buff +5% ATK / +3% CRIT  | ✅     |
+| Panel **Hubungan** (`R`): rank, XP ke rank berikutnya, kerja, status tiap villager + hadiah kecil partner tiap fajar      | ✅     |
+| Save/load localStorage (`emberhollow_save_v1`), autosave 30 detik                                                         | ✅     |
 
 GDD lengkap (5 region, merchant, dungeon rank tinggi) belum semua masuk slice ini — struktur datanya sudah
-disiapkan untuk ekspansi M8–M9. Milestone **M4** (dungeon + boss + artifact), **M6** (region kedua: Ashen Fen),
-dan **M7** (pedagang + jalur dagang + kontrak) **selesai**.
+disiapkan untuk ekspansi M9+. Milestone **M4** (dungeon + boss + artifact), **M6** (region kedua: Ashen Fen),
+**M7** (pedagang + jalur dagang + kontrak), dan **M8** (bond, kencan, partner) **selesai**.
 
 ## Dungeon: Rootmaw Burrow
 
@@ -82,12 +84,12 @@ Peta sekarang 144×72 tile: **Greenmeadow Vale** (barat, tempat desa) dipisah **
 **Ashen Fen** (timur). Punggungan hanya bisa ditembus lewat **gerbang** 3 tile di jalan utama — ditandai dua
 pilar waystone yang menyala.
 
-| | Greenmeadow Vale (Rank 1) | Ashen Fen (Rank 2) |
-|---|---|---|
-| Tanah | rumput, kolam | tanah abu, rawa (lambat), kubangan |
-| Musuh | Moss Slime, Tuskboar | Bog Wraith, Cinder Boar, **Fen Warden** (elite) |
-| Bahan | Wood, Stone, Copper Ore, Fiber | Ashwood, Ash Iron Ore, Fen Reed, Wisp Essence, Cinder Shard |
-| Bangunan | Workbench / Hut / Storehouse / Farm / Hearth | **Fen Outpost** (waypoint) |
+|          | Greenmeadow Vale (Rank 1)                    | Ashen Fen (Rank 2)                                          |
+| -------- | -------------------------------------------- | ----------------------------------------------------------- |
+| Tanah    | rumput, kolam                                | tanah abu, rawa (lambat), kubangan                          |
+| Musuh    | Moss Slime, Tuskboar                         | Bog Wraith, Cinder Boar, **Fen Warden** (elite)             |
+| Bahan    | Wood, Stone, Copper Ore, Fiber               | Ashwood, Ash Iron Ore, Fen Reed, Wisp Essence, Cinder Shard |
+| Bangunan | Workbench / Hut / Storehouse / Farm / Hearth | **Fen Outpost** (waypoint)                                  |
 
 - **Rawa** (`marsh`): bisa dilewati tapi kecepatan jadi **55%** — hint di bawah layar mengingatkan saat kamu
   berdiri di atasnya. Bertarung di rawa = ide buruk.
@@ -123,22 +125,57 @@ selalu sama untuk hari yang sama — enak buat dites dan tidak "gacha" tiap buka
 ![shop](shots/16-shop.png)
 ![trade route](shots/17-trade-route.png)
 
+## Hubungan & Partner (M8)
+
+Desa awal selalu diisi **satu villager perempuan dan satu laki-laki** (sisanya acak saat kamu merekrut orang
+hilang di Rootmaw). Semua villager bisa direkrut, dikasih hadiah, dan diberi kerja — tapi hanya yang
+**perempuan** yang bisa didekati, diajak jalan, dan dijadikan partner.
+
+| Rank | Nama         | XP   |
+| ---- | ------------ | ---- |
+| 1    | Kenalan Baru | 0    |
+| 2    | Teman        | 100  |
+| 3    | Akrab        | 300  |
+| 4    | Dekat        | 600  |
+| 5    | Kekasih      | 1000 |
+
+- **Bicara** +5, **Hadiah** (loved +40 / liked +20 / netral +5 / benci −10), **♥ Pujian** +15 sekali per hari.
+- **Ajak Jalan** (muncul di Rank 2+, sekali per villager per hari) → pilih satu dari empat kegiatan
+  (bunga, masak, jelajah Ashen Fen, bantu kerja). Kegiatan yang **cocok** dengan `datePref` villager itu
+  memberi **Bond +45**, meleset tetap **+15**. Preferensi tiap villager diacak saat dia lahir.
+- **Jadi Partner** (perempuan, Rank 5) → status `partner` tersimpan di save, HP penuh saat itu juga,
+  buff permanen **+5% ATK** dan **+3% CRIT** masuk lewat `state.getStats()`, plus **hadiah kecil tiap fajar**
+  (barang loved-nya, atau roti/jam/tonik) yang jatuh ke tas.
+- Panel **Hubungan** (`R`, atau tombol di panel desa) menampilkan semua villager: rank ♥ + XP menuju rank
+  berikutnya, kerja, dan status ("bisa didekati" / "siap dipacari" / "♥ PARTNER"). Villager laki-laki
+  tertulis "teman kerja".
+
+Angka rank, preferensi, dan pilihan kencan ada di `src/data.js` (`BOND_RANKS`, `DATE_PREFS`, `DATE_CHOICES`,
+`DATE_MIN_RANK`, `PARTNER_RANK`, `PARTNER_BONUS`); logikanya `scene.villagerDate()` dan
+`scene.villagerAskPartner()`. Sekalian dibetulkan: hati ♥ dan nama villager sekarang **ikut bergerak**
+(sebelumnya cuma benar saat spawn, karena villager berjalan lewat tween).
+
+![jalan sore](shots/18-date.png)
+![panel hubungan](shots/19-bond.png)
+![partner](shots/20-partner.png)
+
 ## Kontrol
 
-| Tombol | Aksi |
-|---|---|
-| `WASD` / panah | Gerak bebas |
-| `SHIFT` | Dash |
-| Klik kiri | Serang / tebang / tambang / ambil loot / interaksi |
-| `SPASI` | Serang ke arah kursor |
-| `E` | Interaksi (villager, Peddler Mira, bangunan, Fen Outpost, prop dungeon, tangga/portal keluar) — kalau tidak ada target: buka inventaris |
-| `B` | Menu bangun |
-| Timur | Jalan ke timur lewat gerbang batu → Ashen Fen (Rank 2) |
-| `C` | Menu crafting (di dekat Workbench) |
-| `T` | Offer Peace ke leader yang sudah yield (Slime Queen) |
-| `1`–`9` | Pilih/pakai slot hotbar |
-| `ESC` | Tutup panel / batal |
-| Klik kanan | Batal penempatan bangunan |
+| Tombol         | Aksi                                                                                                                                    |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `WASD` / panah | Gerak bebas                                                                                                                             |
+| `SHIFT`        | Dash                                                                                                                                    |
+| Klik kiri      | Serang / tebang / tambang / ambil loot / interaksi                                                                                      |
+| `SPASI`        | Serang ke arah kursor                                                                                                                   |
+| `E`            | Interaksi (villager, Peddler Mira, bangunan, Fen Outpost, prop dungeon, tangga/portal keluar) — kalau tidak ada target: buka inventaris |
+| `B`            | Menu bangun                                                                                                                             |
+| Timur          | Jalan ke timur lewat gerbang batu → Ashen Fen (Rank 2)                                                                                  |
+| `C`            | Menu crafting (di dekat Workbench)                                                                                                      |
+| `T`            | Offer Peace ke leader yang sudah yield (Slime Queen)                                                                                    |
+| `R`            | Panel hubungan: rank ♥, status partner, kerja villager                                                                                  |
+| `1`–`9`        | Pilih/pakai slot hotbar                                                                                                                 |
+| `ESC`          | Tutup panel / batal                                                                                                                     |
+| Klik kanan     | Batal penempatan bangunan                                                                                                               |
 
 ## Arsitektur
 
@@ -162,6 +199,7 @@ tools/smoke-test.mjs Uji otomatis headless (74 assertion: gerak, drag-equip, cho
 ```
 
 Catatan teknis penting:
+
 - Posisi karakter adalah float (`x=1720.4999…`), tile map hanya latar + blokir air; tabrakan pakai sprite statis → **tidak ada snapping**.
 - UI memakai `scrollFactor(0)`, jadi hit-test memakai koordinat layar; slot dihitung absolut lewat rantai container (`UI.slotAbs`).
 - Region ditentukan dari koordinat pixel (`regionIdAtPixel`), bukan dari scene terpisah — jadi perpindahan biome mulus tanpa loading.

@@ -19,8 +19,12 @@ import {
   REGIONS,
   regionIdAtPixel,
   PEDDLER,
+  DATE_CHOICES,
+  DATE_MIN_RANK,
+  PARTNER_RANK,
+  BOND_RANKS,
 } from './data.js';
-import { bondRank } from './entities.js';
+import { bondRank, bondRankName, BOND_THRESHOLDS } from './entities.js';
 import { sellPrice } from './trade.js';
 import { sfx } from './sfx.js';
 import { xpNeeded } from './state.js';
@@ -40,6 +44,7 @@ const C = {
   good: '#8ce87f',
   bad: '#e06a6a',
   gold: '#ffd968',
+  pink: '#ff9ad5',
 };
 const TXT = (size = 12, color = C.text) => ({ fontFamily: 'monospace', fontSize: `${size}px`, color });
 
@@ -718,8 +723,9 @@ export class UI {
 
   _refreshInvStats(stats) {
     if (!this.invStatsText) return;
+    const partnerLine = stats.partner ? `\n♥ Partner: ${stats.partner} (+5% ATK, +3% CRIT)` : '';
     this.invStatsText.setText(
-      `ATK ${Math.round(stats.atk * (1 + stats.atkPct / 100))}${stats.atkPct ? ` (+${stats.atkPct}%)` : ''} DEF ${stats.def} CRIT ${stats.crit}%\nRange ${stats.range} • HP ${this.state.player.maxHp}`
+      `ATK ${Math.round(stats.atk * (1 + stats.atkPct / 100))}${stats.atkPct ? ` (+${stats.atkPct}%)` : ''} DEF ${stats.def} CRIT ${stats.crit}%\nRange ${stats.range} • HP ${this.state.player.maxHp}${partnerLine}`
     );
   }
 
@@ -944,7 +950,7 @@ export class UI {
       .text(
         -260,
         -62,
-        `${v.d.recruited ? `Penduduk • Job: ${jobName}` : 'Wanderer (belum direkrut)'} • Bond Rank ${bondRank(v.d.bondXp)}`,
+        `${v.d.recruited ? `Penduduk • Job: ${jobName}` : 'Wanderer (belum direkrut)'} • ♥${bondRank(v.d.bondXp)} ${bondRankName(v.d.bondXp)}${v.d.partner ? ' • PARTNER' : ''}`,
         TXT(10, C.dim)
       )
       .setScrollFactor(0);
@@ -958,14 +964,14 @@ export class UI {
     const txt = s.add.text(-260, -28, this._dialogText(), TXT(11, C.text)).setScrollFactor(0).setWordWrapWidth(560);
     cont.add(txt);
     // tombol
-    const bw = 96,
+    const bw = 88,
       bh = 24,
       by = 100 - 34;
     let bx = -350 + 8;
     const addBtn = (label, cb, opts) => {
       const b = this._button(bx + bw / 2, by, bw, bh, label, cb, opts);
       cont.add(b);
-      bx += bw + 8;
+      bx += bw + 6;
     };
     if (this.dialogMode === 'main') {
       addBtn('Bicara', () => {
@@ -989,6 +995,21 @@ export class UI {
       // "waifuable": hanya villager perempuan yang bisa dipuji/didekati (male tetap bisa direkrut, dikasih hadiah, & kerja)
       if (v.d.gender === 'f')
         addBtn('♥ Pujian', () => s.villagerCompliment(v), { disabled: v.d.lastComplimentDay === st.time.day });
+      // M8: jalan sore (rank 2+) & jadi partner (perempuan, rank 5)
+      const rank = bondRank(v.d.bondXp);
+      if (rank >= DATE_MIN_RANK) {
+        addBtn(
+          'Ajak Jalan',
+          () => {
+            this.dialogMode = 'date';
+            this._renderDialog();
+          },
+          { disabled: v.d.lastDateDay === st.time.day, size: 9 }
+        );
+      }
+      if (v.d.gender === 'f' && rank >= PARTNER_RANK && !v.d.partner) {
+        addBtn('Jadi Partner', () => s.villagerAskPartner(v), { size: 8, color: 0xd05ae0 });
+      }
       addBtn('Tutup', () => this.closePanel('dialog'));
     } else if (this.dialogMode === 'gift') {
       const foods = ['bread', 'berry_jam', 'grilled_meat', 'wheat', 'berry'];
@@ -1020,6 +1041,37 @@ export class UI {
         this.dialogMode = 'main';
         this._renderDialog();
       });
+    } else if (this.dialogMode === 'date') {
+      DATE_CHOICES.forEach((c, i) => {
+        const b = this._button(
+          -342 + i * 132 + 62,
+          by,
+          124,
+          26,
+          c.label,
+          () => {
+            s.villagerDate(v, c.id);
+            this.dialogMode = 'main';
+            this._renderDialog();
+          },
+          { size: 9 }
+        );
+        cont.add(b);
+      });
+      cont.add(
+        this._button(
+          300,
+          by,
+          88,
+          24,
+          '← Kembali',
+          () => {
+            this.dialogMode = 'main';
+            this._renderDialog();
+          },
+          { size: 9 }
+        )
+      );
     } else if (this.dialogMode === 'job') {
       let jx = -350 + 8;
       for (const [jk, j] of Object.entries(JOBS)) {
@@ -1049,6 +1101,8 @@ export class UI {
     const v = this.dialogV;
     if (this.dialogMode === 'gift')
       return 'Pilih hadiah: villager punya Loved / Liked / Disliked — reaksi & Bond XP berbeda. (Lihat toast setelah memberi.)';
+    if (this.dialogMode === 'date')
+      return 'Ajak dia jalan sore. Pilih kegiatan yang paling cocok dengan kesukaannya — cocok = Bond +45, meleset = +15. Sekali per hari.';
     if (this.dialogMode === 'job')
       return 'Pilih pekerjaan untuk villager ini. Lumberjack → kayu, Farmer → urus Farm Plot, Guard → serang musuh, Gel Gardener → Slime Gel.';
     return v.d.lastLine || DIALOG.recruit;
@@ -1116,12 +1170,98 @@ export class UI {
         .text(-w / 2 + 16, h / 2 - 30, 'Tips: jaga desa saat malam. Bangun Hut (B) untuk slot baru.', TXT(10, C.gold))
         .setScrollFactor(0)
     );
+    cont.add(this._button(w / 2 - 130, -h / 2 + 48, 150, 22, 'Hubungan (R)', () => this.openBond()));
     if (st.flags.fenOutpost) {
       cont.add(
         this._button(w / 2 - 130, -h / 2 + 22, 150, 22, 'Travel → Fen Outpost', () => this.scene.fastTravel('outpost'))
       );
     }
     sfx.play('ui');
+  }
+
+  // ================= panel: HUBUNGAN (M8) =================
+  openBond() {
+    if (this.panels.bond) {
+      this.closePanel('bond');
+      return;
+    }
+    this.closeAllPanels();
+    const s = this.scene,
+      st = this.state;
+    const w = 600,
+      h = 400;
+    const cont = this._panel('bond', w, h, 'HUBUNGAN — daftar villager (R)');
+    const partner = st.villagers.find((v) => v && v.partner);
+    cont.add(
+      s.add
+        .text(
+          -w / 2 + 16,
+          -h / 2 + 40,
+          partner
+            ? `Partner: ${partner.name} ♥ — buff +5% ATK, +3% CRIT, hadiah tiap fajar.`
+            : 'Belum ada partner. Naikkan ♥ sampai Rank 5 lalu "Jadi Partner" (villager perempuan).',
+          TXT(10, partner ? C.good : C.dim)
+        )
+        .setScrollFactor(0)
+    );
+    cont.add(s.add.text(-w / 2 + 16, -h / 2 + 60, 'Nama', TXT(9, C.gold)).setScrollFactor(0));
+    cont.add(s.add.text(-w / 2 + 220, -h / 2 + 60, 'Bond', TXT(9, C.gold)).setScrollFactor(0));
+    cont.add(s.add.text(-w / 2 + 360, -h / 2 + 60, 'Kerja', TXT(9, C.gold)).setScrollFactor(0));
+    cont.add(s.add.text(-w / 2 + 462, -h / 2 + 60, 'Status', TXT(9, C.gold)).setScrollFactor(0));
+    let y = -h / 2 + 80;
+    if (st.villagers.length === 0) {
+      cont.add(
+        s.add.text(-w / 2 + 16, y, 'Belum ada villager. Rekrut Wanderer di plaza.', TXT(10, C.dim)).setScrollFactor(0)
+      );
+    }
+    st.villagers.slice(0, 10).forEach((v) => {
+      const rank = bondRank(v.bondXp);
+      const next = BOND_THRESHOLDS[rank] ?? null;
+      cont.add(
+        s.add
+          .image(-w / 2 + 14, y + 7, v.portrait || 'portrait_0')
+          .setScale(0.6)
+          .setScrollFactor(0)
+      );
+      cont.add(
+        s.add
+          .text(
+            -w / 2 + 34,
+            y,
+            `${v.name} [${v.gender === 'f' ? 'F' : 'M'}]${v.recruited ? '' : ' (wanderer)'}`,
+            TXT(10, C.text)
+          )
+          .setScrollFactor(0)
+      );
+      cont.add(s.add.text(-w / 2 + 220, y, `♥${rank} ${bondRankName(v.bondXp)}`, TXT(10, C.pink)).setScrollFactor(0));
+      cont.add(
+        s.add.text(-w / 2 + 220, y + 12, next ? `${v.bondXp}/${next} XP` : 'maksimal', TXT(8, C.dim)).setScrollFactor(0)
+      );
+      cont.add(s.add.text(-w / 2 + 360, y, JOBS[v.job]?.name || '—', TXT(10, C.text)).setScrollFactor(0));
+      const status = v.partner
+        ? '♥ PARTNER'
+        : v.gender === 'f' && rank >= PARTNER_RANK
+          ? 'siap dipacari'
+          : v.gender === 'f'
+            ? 'bisa didekati'
+            : 'teman kerja';
+      cont.add(s.add.text(-w / 2 + 462, y, status, TXT(9, v.partner ? C.good : C.dim)).setScrollFactor(0));
+      y += 26;
+    });
+    cont.add(
+      s.add
+        .text(
+          -w / 2 + 16,
+          h / 2 - 58,
+          'Tips: hadiah "Loved" +40, pujian +15/hari, jalan sore +45 kalau cocok. Villager laki-laki tetap bisa direkrut, dikasih hadiah, & diberi kerja.',
+          TXT(9, C.dim)
+        )
+        .setScrollFactor(0)
+        .setWordWrapWidth(w - 170)
+    );
+    cont.add(this._button(w / 2 - 60, h / 2 - 38, 96, 22, 'Tutup', () => this.closePanel('bond'), { size: 9 }));
+    sfx.play('ui');
+    this.refreshAll();
   }
 
   // ================= panel: SHOP (Peddler Mira, M7) =================

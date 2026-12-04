@@ -1229,6 +1229,166 @@ check(
 await S(() => window.__game.scene.getScene('game')._setPeddlerOpen(true));
 await page.waitForTimeout(200);
 
+// ============================================================
+// 11d) M8 — BOND & PARTNER: jalan sore, partner, buff, hadiah
+// ============================================================
+await page.keyboard.press('Escape');
+await page.waitForTimeout(200);
+const bondInfo = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const vs = sc.state.villagers;
+  const f = vs.find((v) => v.gender === 'f'),
+    m = vs.find((v) => v.gender === 'm');
+  return { count: vs.length, hasF: !!f, hasM: !!m, prefs: vs.map((v) => v.datePref) };
+});
+check(
+  'villager punya gender & datePref',
+  bondInfo.count >= 2 && bondInfo.hasF && bondInfo.hasM && bondInfo.prefs.every(Boolean),
+  JSON.stringify(bondInfo)
+);
+
+// jalan sore: butuh Rank 2
+const dateLow = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const v = sc.villagerEnts.find((e) => e.d.gender === 'f');
+  v.d.bondXp = 10;
+  sc.state.time.day = 1;
+  v.d.lastDateDay = 0;
+  return { ok: sc.villagerDate(v, 'gift'), bond: v.d.bondXp };
+});
+check('jalan sore ditolak di bawah Rank 2', dateLow.ok === false && dateLow.bond === 10, JSON.stringify(dateLow));
+
+// jalan sore cocok preferensi → +45, sekali per hari
+const dateOk = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const v = sc.villagerEnts.find((e) => e.d.gender === 'f');
+  v.d.bondXp = 120;
+  v.d.lastDateDay = 0;
+  const pref = v.d.datePref;
+  const okMatch = sc.villagerDate(v, pref); // cocok → +45
+  const bondMid = v.d.bondXp;
+  const again = sc.villagerDate(v, pref); // hari yang sama → ditolak
+  const bondEnd = v.d.bondXp;
+  sc.state.time.day += 1; // hari berikutnya, pilihan meleset → +15
+  const wrongId = ['gift', 'food', 'adventure', 'work'].find((c) => c !== pref);
+  const okWrong = sc.villagerDate(v, wrongId);
+  return { okMatch, bondMid, again, bondEnd, okWrong, bondWrong: v.d.bondXp, pref, wrongId };
+});
+check(
+  'jalan sore: cocok +45, sekali/hari, meleset +15',
+  dateOk.okMatch === true &&
+    dateOk.bondMid === 165 &&
+    dateOk.again === false &&
+    dateOk.bondEnd === 165 &&
+    dateOk.okWrong === true &&
+    dateOk.bondWrong === 180,
+  JSON.stringify(dateOk)
+);
+const bondTut = await page.evaluate(async () => {
+  const m = await import('/src/data.js');
+  const step = m.TUTORIAL.find((t) => t.event === 'date_done');
+  return step ? step.id : null;
+});
+check('tutorial punya langkah bond (event date_done)', bondTut === 'bond', String(bondTut));
+
+// partner: laki-laki ditolak
+const partnerMale = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const e = sc.villagerEnts.find((x) => x.d.gender === 'm');
+  if (!e) return { ok: false, skip: true };
+  e.d.bondXp = 1200;
+  const before = !!e.d.partner;
+  const ok = sc.villagerAskPartner(e);
+  return { ok, before, after: !!e.d.partner };
+});
+check(
+  'villager laki-laki tidak bisa jadi partner',
+  partnerMale.ok === false && partnerMale.after === false,
+  JSON.stringify(partnerMale)
+);
+
+// partner: butuh Rank 5
+const partnerLow = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const e = sc.villagerEnts.find((x) => x.d.gender === 'f');
+  e.d.bondXp = 700; // rank 4
+  const ok = sc.villagerAskPartner(e);
+  return { ok, partner: !!e.d.partner };
+});
+check(
+  'partner ditolak sebelum Rank 5',
+  partnerLow.ok === false && partnerLow.partner === false,
+  JSON.stringify(partnerLow)
+);
+
+// partner: rank 5 → partner + buff
+const partnerOk = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const e = sc.villagerEnts.find((x) => x.d.gender === 'f');
+  e.d.bondXp = 1200;
+  const base = sc.state.getStats(0);
+  const ok = sc.villagerAskPartner(e);
+  const st = sc.state.getStats(0);
+  return {
+    ok,
+    partner: !!e.d.partner,
+    name: st.partner,
+    dAtk: st.atkPct - base.atkPct,
+    dCrit: st.crit - base.crit,
+    flag: sc.state.flags.partnerId === e.d.id,
+  };
+});
+check(
+  'jadi partner: flag + buff +5% ATK / +3% CRIT',
+  partnerOk.ok === true &&
+    partnerOk.partner === true &&
+    partnerOk.flag === true &&
+    partnerOk.dAtk === 5 &&
+    partnerOk.dCrit === 3,
+  JSON.stringify(partnerOk)
+);
+
+// hadiah kecil tiap fajar
+const partnerGift = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const before = sc.state.inv
+    .concat(sc.state.hotbar)
+    .concat(sc.state.storage)
+    .reduce((n, s) => n + (s ? s.n : 0), 0);
+  const ok = sc.dailyPartnerGift();
+  const after = sc.state.inv
+    .concat(sc.state.hotbar)
+    .concat(sc.state.storage)
+    .reduce((n, s) => n + (s ? s.n : 0), 0);
+  return { ok, before, after, gifts: sc.state.flags.partnerGifts };
+});
+check(
+  'partner memberi hadiah tiap fajar',
+  partnerGift.ok === true && partnerGift.after === partnerGift.before + 1,
+  JSON.stringify(partnerGift)
+);
+
+// panel hubungan
+await S(() => window.__game.scene.getScene('game').ui.openBond());
+await page.waitForTimeout(400);
+const bondPanel = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  return { open: !!sc.ui.panels.bond, rows: sc.state.villagers.length };
+});
+check('panel Hubungan terbuka (R)', bondPanel.open === true && bondPanel.rows >= 2, JSON.stringify(bondPanel));
+await page.screenshot({ path: '/tmp/s8-bond.png' });
+await S(() => window.__game.scene.getScene('game').ui.closePanel('bond'));
+await page.waitForTimeout(200);
+
+// partner tersimpan di save
+const partnerSaved = await S(() => {
+  const raw = localStorage.getItem('emberhollow_save_v1');
+  if (!raw) return 'no save';
+  const o = JSON.parse(raw);
+  return (o.villagers || []).some((v) => v.partner);
+});
+check('status partner ikut tersimpan', partnerSaved === true, String(partnerSaved));
+
 // 12) save & load
 const saveOk = await S(() => {
   const raw = localStorage.getItem('emberhollow_save_v1');

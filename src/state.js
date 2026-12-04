@@ -108,15 +108,20 @@ export class GameState {
     let atkPct = 0;
     this.buffs = this.buffs.filter((b) => b.until > now);
     for (const b of this.buffs) atkPct += b.atkPct;
+    // partner (M8) memberi buff permanen
+    const partner = this.villagers ? this.villagers.find((v) => v && v.partner) : null;
+    const pAtk = partner ? 5 : 0,
+      pCrit = partner ? 3 : 0;
     const base = {
       atk: (w ? w.atk : FISTS.atk) + 2 * (this.player.level - 1),
       def: (a ? a.def : 0) + this.player.baseDef,
-      crit: 5 + (ch ? ch.crit : 0),
+      crit: 5 + (ch ? ch.crit : 0) + pCrit,
       range: w ? w.range : FISTS.range,
       cd: w ? w.cd : FISTS.cd,
       regen: ch && ch.regen ? ch.regen : 0,
       goldPct: ch && ch.goldPct ? ch.goldPct : 0,
-      atkPct,
+      atkPct: atkPct + pAtk,
+      partner: partner ? partner.name : null,
     };
     return base;
   }

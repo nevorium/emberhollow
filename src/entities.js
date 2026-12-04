@@ -11,6 +11,11 @@ export function bondRank(xp) {
   for (let i = 1; i < BOND_THRESHOLDS.length; i++) if (xp >= BOND_THRESHOLDS[i]) r = i + 1;
   return Math.min(5, r);
 }
+// nama rank (M8) — dipakai dialog, panel hubungan, dan toast
+export const BOND_RANK_NAMES = ['Kenalan Baru', 'Teman', 'Akrab', 'Dekat', 'Kekasih'];
+export function bondRankName(xp) {
+  return BOND_RANK_NAMES[bondRank(xp) - 1];
+}
 
 // ------------------------------------------------------------
 export class Player extends Phaser.Physics.Arcade.Sprite {
@@ -349,6 +354,12 @@ export class Villager extends Phaser.GameObjects.Sprite {
       const h = this.scene.add.image(i * 12 - 24, 0, i < rank ? 'i_heart' : 'i_heart_empty').setScale(0.9);
       this.hearts.add(h);
     }
+    // penanda partner (M8)
+    if (this.d.partner) {
+      const big = this.scene.add.image(0, -12, 'i_heart').setScale(1.35);
+      this.hearts.add(big);
+      this.scene.tweens.add({ targets: big, y: -17, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    }
   }
 
   setPos(x, y) {
@@ -359,6 +370,9 @@ export class Villager extends Phaser.GameObjects.Sprite {
 
   update(time, delta) {
     const scene = this.scene;
+    // hati & nama harus ikut gerak (villager berjalan lewat tween, bukan setPos)
+    if (this.hearts.y !== this.y - 38 || this.hearts.x !== this.x) this.hearts.setPosition(this.x, this.y - 38);
+    if (this.nameText.y !== this.y - 26 || this.nameText.x !== this.x) this.nameText.setPosition(this.x, this.y - 26);
     if (!this.d.recruited) {
       // wander di sekitar plaza
       this.wanderT -= delta;

@@ -27,6 +27,10 @@ import {
   regionIdAtPixel,
   FEN_X0,
   PEDDLER,
+  DATE_PREFS,
+  DATE_CHOICES,
+  DATE_MIN_RANK,
+  PARTNER_RANK,
 } from '../data.js';
 import { buildWorld, restoreBuildings, placeBuildingSprite, updateCropSprite, canPlace } from '../world.js';
 import { Player, Enemy, Villager, Drop, bondRank, BOND_THRESHOLDS } from '../entities.js';
@@ -113,8 +117,11 @@ export default class GameScene extends Phaser.Scene {
       // 2 wanderer awal di plaza
       for (let i = 0; i < 2; i++) {
         const rng = () => Math.random();
-        const n = genSettlerName(rng);
+        // desa awal selalu campuran: 1 perempuan (bisa didekati) + 1 laki-laki
+        const gender = i === 0 ? 'f' : 'm';
+        const n = genSettlerName(rng, gender);
         const prefs = this._randomPrefs();
+        const texIdx = gender === 'f' ? 1 : 0;
         this._addVillager({
           id: `w${Date.now()}_${i}`,
           name: n.name,
@@ -126,9 +133,10 @@ export default class GameScene extends Phaser.Scene {
           prefs,
           x: this.hearth.x + (i === 0 ? -70 : 70),
           y: this.hearth.y + 40 + i * 30,
-          tex: `vill_${(i * 3) % 8}`,
-          portrait: `portrait_${(i * 3) % 8}`,
+          tex: `vill_${texIdx}`,
+          portrait: `portrait_${texIdx}`,
           lastComplimentDay: 0,
+          lastDateDay: 0,
           lastLine: DIALOG.recruit,
         });
       }
@@ -197,6 +205,7 @@ export default class GameScene extends Phaser.Scene {
       else if (e.code === 'KeyB') this.ui.openBuild();
       else if (e.code === 'KeyC') this.ui.openCrafting();
       else if (e.code === 'KeyT') this._tryPeace();
+      else if (e.code === 'KeyR') this.ui.openBond();
       else if (e.code === 'Space') {
         e.preventDefault();
         const wp = this.cameras.main.getWorldPoint(this.input.mousePointer.x, this.input.mousePointer.y);
@@ -1278,29 +1287,17 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
 
-    // villager terdekat → dialog
-    // pedagang (M7) — menang kalau lebih dekat daripada villager terdekat
-    if (this.nearPeddler()) {
-      const pd = Math.hypot(this.peddler.x - p.x, this.peddler.y - p.y);
-      const vNear = this.villagerEnts.reduce((m, v) => Math.min(m, Math.hypot(v.x - p.x, v.y - p.y)), Infinity);
-      if (pd <= vNear) {
-        this.ui.openShop();
-        return;
-      }
-    }
-    let bestV = null,
-      bd = 56;
-    for (const v of this.villagerEnts) {
-      const d = Math.hypot(v.x - p.x, v.y - p.y);
-      if (d < bd) {
-        bd = d;
-        bestV = v;
-      }
-    }
-    if (bestV) {
-      this.ui.openDialog(bestV);
+    // target interaksi terdekat: pedagang (M7) vs villager — hint & aksi pakai fungsi yang sama
+    const t = this._interactTarget();
+    if (t && t.kind === 'peddler') {
+      this.ui.openShop();
       return;
     }
+    if (t && t.kind === 'villager') {
+      this.ui.openDialog(t.v);
+      return;
+    }
+    let bd = 56;
     // bangunan terdekat → aksi bangunan
     let bestB = null;
     bd = 64;
@@ -1343,10 +1340,31 @@ export default class GameScene extends Phaser.Scene {
     this.ui.openInventory();
   }
 
+  // siapa yang paling dekat & bisa diinteraksi (dipakai hint + tombol E)
+  _interactTarget() {
+    const p = this.player;
+    const pd = this.nearPeddler() ? Math.hypot(this.peddler.x - p.x, this.peddler.y - p.y) : Infinity;
+    let bestV = null,
+      bd = 56;
+    for (const v of this.villagerEnts) {
+      const d = Math.hypot(v.x - p.x, v.y - p.y);
+      if (d < bd) {
+        bd = d;
+        bestV = v;
+      }
+    }
+    // berdiri tepat di gerobak (<40 px) selalu pedagang; selain itu yang terdekat menang
+    if (bestV && bd < Math.min(pd, 40)) return { kind: 'villager', d: bd, v: bestV };
+    if (pd < Infinity) return { kind: 'peddler', d: pd };
+    if (bestV) return { kind: 'villager', d: bd, v: bestV };
+    return null;
+  }
+
   _updateHint() {
     if (this.placement) return; // sudah di-set
     const p = this.player;
-    if (this.nearPeddler()) {
+    const t = this._interactTarget();
+    if (t && t.kind === 'peddler') {
       const route = this.state.flags.tradeRoute ? 'jalur dagang terbuka' : 'beli / jual / kontrak';
       this.ui.setHint(`E — ${PEDDLER.name} (${route})`);
       return;
@@ -1411,6 +1429,7 @@ export default class GameScene extends Phaser.Scene {
     return { loved, liked, disliked };
   }
   _addVillager(d) {
+    if (!d.datePref) d.datePref = DATE_PREFS[Math.floor(Math.random() * DATE_PREFS.length)].id;
     const v = new Villager(this, d);
     this.villagerEnts.push(v);
     if (!this.state.villagers.includes(d)) this.state.villagers.push(d);
@@ -1484,6 +1503,81 @@ export default class GameScene extends Phaser.Scene {
     this.floatText(v.x, v.y - 46, '♥ +15', '#ff9ad5');
     this.ui.setDialogLine(line);
   }
+  // ---------- M8: jalan sore & partner ----------
+  villagerDate(v, choiceId) {
+    const st = this.state;
+    const rank = bondRank(v.d.bondXp);
+    if (rank < DATE_MIN_RANK) {
+      this.ui.toast(DIALOG.dateTooLow, '#9aa4c0', 2600);
+      return false;
+    }
+    if (v.d.lastDateDay === st.time.day) {
+      this.ui.toast(DIALOG.dateToday, '#9aa4c0', 2600);
+      return false;
+    }
+    v.d.lastDateDay = st.time.day;
+    const pref = v.d.datePref || 'gift';
+    const matched = choiceId === pref;
+    const gain = matched ? 45 : 15;
+    v.d.bondXp += gain;
+    const choice = DATE_CHOICES.find((c) => c.id === choiceId);
+    v.d.lastLine = matched ? `${choice.line} ${DIALOG.dateGreat}` : `${choice.line} ${DIALOG.dateOk}`;
+    v.refreshHearts();
+    sfx.play(matched ? 'level' : 'gift');
+    this.ui.toast(
+      `${v.d.name}: ${matched ? DIALOG.dateGreat : DIALOG.dateOk} (Bond +${gain}${matched ? ' — cocok!' : ''})`,
+      matched ? '#ff9ad5' : '#c8d2dc',
+      4200
+    );
+    this.floatText(v.x, v.y - 48, `♥ +${gain}`, '#ff9ad5');
+    this.tutorialNotify('date_done');
+    this.ui.refreshAll();
+    return true;
+  }
+  villagerAskPartner(v) {
+    const st = this.state;
+    if (v.d.gender !== 'f') {
+      this.ui.toast(DIALOG.partnerNo, '#e06a6a', 3000);
+      return false;
+    }
+    if (v.d.partner) {
+      this.ui.toast(DIALOG.partnerAlready, '#ff9ad5', 2600);
+      return false;
+    }
+    if (bondRank(v.d.bondXp) < PARTNER_RANK) {
+      this.ui.toast(DIALOG.partnerNeedRank, '#e06a6a', 3000);
+      return false;
+    }
+    v.d.partner = true;
+    st.flags.partnerId = v.d.id;
+    st.player.hp = st.player.maxHp;
+    v.refreshHearts();
+    sfx.play('tame');
+    this.cameras.main.flash(260, 120, 60, 90);
+    this.ui.toast(`${v.d.name}: ${DIALOG.partnerYes} ${DIALOG.partnerBuff}`, '#ff9ad5', 6000);
+    this.floatText(v.x, v.y - 52, '♥ PARTNER ♥', '#ff9ad5');
+    this.tutorialNotify('partner_made');
+    saveGame(st);
+    this.ui.refreshAll();
+    return true;
+  }
+  partnerVillager() {
+    return this.state.villagers.find((v) => v && v.partner) || null;
+  }
+  // hadiah kecil dari partner tiap fajar (kalau bond-nya sudah partner)
+  dailyPartnerGift() {
+    const p = this.partnerVillager();
+    if (!p) return false;
+    const pool = ['bread', 'berry_jam', 'fen_tonic', 'minor_potion'];
+    const key =
+      p.prefs && p.prefs.loved && ITEMS[p.prefs.loved] ? p.prefs.loved : pool[Math.floor(Math.random() * pool.length)];
+    const n = 1;
+    this.state.addItem(key, n);
+    this.ui.toast(`${p.name} meninggalkan ${n}× ${ITEMS[key].name} di depan pintu. ♥`, '#ff9ad5', 4200);
+    this.state.flags.partnerGifts = (this.state.flags.partnerGifts || 0) + 1;
+    return true;
+  }
+
   villagerSetJob(v, job) {
     v.d.job = job;
     sfx.play('ui');
@@ -1587,6 +1681,7 @@ export default class GameScene extends Phaser.Scene {
       this._endRaid();
       this.ui.toast(`☀ Hari ${st.time.day} — desa selamat dari raid!`, '#8ce87f', 4000);
       this.dailyTrade();
+      this.dailyPartnerGift();
     } else if (ph.id === 'night' && this.peddlerOpen) {
       this._setPeddlerOpen(false);
       this.ui.toast('Peddler Mira menutup gerobak sampai fajar.', '#9aa4c0', 3000);

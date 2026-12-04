@@ -841,8 +841,8 @@ export const NAMES = {
   ],
 };
 
-export function genSettlerName(rng) {
-  const g = rng() < 0.5 ? 'settlerM' : 'settlerF';
+export function genSettlerName(rng, forceGender = null) {
+  const g = forceGender ? (forceGender === 'f' ? 'settlerF' : 'settlerM') : rng() < 0.5 ? 'settlerM' : 'settlerF';
   const pool = NAMES[g];
   return {
     name: `${pool[Math.floor(rng() * pool.length)]} ${NAMES.surname[Math.floor(rng() * NAMES.surname.length)]}`,
@@ -868,6 +868,38 @@ export const JOBS = {
 };
 
 export const GIFTS = ['bread', 'berry_jam', 'grilled_meat'];
+
+// ------------------------------------------------------------
+// BOND (M8): rank, pilihan kencan, syarat partner
+// ------------------------------------------------------------
+export const BOND_RANKS = [
+  { rank: 1, name: 'Kenalan Baru', desc: 'Namamu mulai ia ingat.' },
+  { rank: 2, name: 'Teman', desc: 'Sudah boleh diajak jalan sore (R untuk daftar hubungan).' },
+  { rank: 3, name: 'Akrab', desc: 'Ia mulai menunggu kedatanganmu tiap hari.' },
+  { rank: 4, name: 'Dekat', desc: 'Pipinya memerah setiap kamu menyapa.' },
+  { rank: 5, name: 'Kekasih', desc: 'Villager perempuan bisa dijadikan partner.' },
+];
+
+// hal yang disukai saat jalan sore — dipilih acak per villager
+export const DATE_PREFS = [
+  { id: 'gift', label: 'hadiah kecil' },
+  { id: 'food', label: 'makanan enak' },
+  { id: 'adventure', label: 'petualangan' },
+  { id: 'work', label: 'kerja bersama' },
+];
+
+// tiga pilihan saat kencan; satu cocok dengan datePref villager
+export const DATE_CHOICES = [
+  { id: 'gift', label: 'Bunga & pujian', line: 'Bunga liar dari padang? Manis sekali... ♥' },
+  { id: 'food', label: 'Masak bersama', line: 'Kamu masak? Aku mau mencoba suapan pertamamu!' },
+  { id: 'adventure', label: 'Jelajah Ashen Fen', line: 'Rawa itu menakutkan... tapi seru kalau bersamamu!' },
+  { id: 'work', label: 'Bantu kerja', line: 'Kerja bareng kamu ternyata tidak melelahkan. ♥' },
+];
+
+// syarat
+export const DATE_MIN_RANK = 2;
+export const PARTNER_RANK = 5;
+export const PARTNER_BONUS = { atkPct: 5, crit: 3 };
 
 export const PEDDLER = {
   name: 'Peddler Mira',
@@ -906,6 +938,17 @@ export const DIALOG = {
   neutral: 'Hmm, lumayan. Terima kasih.',
   disliked: 'Uh... ini tidak cocok untukku. Tapi terima kasih...',
   noHouse: 'Maaf, belum ada rumah kosong untukku...',
+  dateAsk: 'Mau jalan sore ini? Aku sudah selesai kerja.',
+  dateTooLow: 'Kita belum cukup dekat untuk itu...',
+  dateToday: 'Kita sudah jalan hari ini. Besok lagi, ya?',
+  dateGreat: 'Hari yang sempurna. Aku tidak ingin pulang. ♥♥',
+  dateOk: 'Terima kasih sudah menemaniku. Lumayan menyenangkan!',
+  partnerAsk: 'Kamu... benar-benar mau menjadikanku partner?',
+  partnerNo: 'Hanya villager perempuan yang bisa dijadikan partner.',
+  partnerNeedRank: 'Kita perlu lebih dekat dulu (Bond Rank 5).',
+  partnerAlready: 'Kita sudah bersama, bukan? ♥',
+  partnerYes: 'Ya! Mulai sekarang aku di sisimu. ♥',
+  partnerBuff: 'Partner-mu menemanimu: +5% ATK, +3% CRIT.',
 };
 
 // ------------------------------------------------------------
@@ -1029,6 +1072,12 @@ export const TUTORIAL = [
     event: 'outpost_used',
   },
   {
+    id: 'bond',
+    title: 'Jalan Sore & Partner',
+    text: 'Naikkan ♥ Bond lewat hadiah & pujian. Bond Rank 2 membuka AJAK JALAN (sekali per hari, pilih topik sesuai kesukaannya untuk bonus besar). Bond Rank 5 pada villager perempuan membuka JADI PARTNER: buff permanen +5% ATK & +3% CRIT, plus hadiah kecil tiap fajar. Tekan R untuk melihat daftar hubungan.',
+    event: 'date_done',
+  },
+  {
     id: 'merchant',
     title: 'Peddler & Jalur Dagang',
     text: 'Peddler Mira mangkal di plaza dengan gerobaknya. Tekan E di dekatnya untuk berdagang: BELI (harga markup, stok berganti tiap hari) dan JUAL (barangmu dibeli gold). Kalau Fen Outpost sudah terbuka, buka JALUR DAGANG (150 gold) supaya dia mulai menjual barang Rank 2 dari Ashen Fen. Jangan lupa cek KONTRAK: bawa N barang, dibayar gold + XP.',
@@ -1053,6 +1102,7 @@ export const HELP_TEXT = [
   ['T', 'Offer Peace saat siege leader yield (butuh Peace Offering Basket)'],
   ['Timur', 'Gerbang batu → Ashen Fen (Rank 2): rawa bikin lambat'],
   ['Peddler', 'E di dekat Peddler Mira: beli/jual, jalur dagang, kontrak'],
+  ['R', 'Daftar hubungan: rank ♥, ajak jalan, status partner'],
   ['Esc', 'Tutup panel / menu pause (simpan & keluar)'],
   ['Seret item', 'Pindah antar slot inventaris, hotbar, storage, equipment'],
   ['Klik 2x item', 'Equip (senjata/armor/charm/tool) atau makan (makanan)'],

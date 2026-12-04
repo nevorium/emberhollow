@@ -1389,6 +1389,196 @@ const partnerSaved = await S(() => {
 });
 check('status partner ikut tersimpan', partnerSaved === true, String(partnerSaved));
 
+// ============================================================
+// 11e) M9 — TEMAN SEPERJALANAN: ikut, serang, tumbang, ekspedisi
+// ============================================================
+await page.keyboard.press('Escape');
+await page.waitForTimeout(200);
+
+const partyPure = await page.evaluate(async () => {
+  const m = await import('/src/party.js');
+  const st = m.companionStats(3, 2);
+  const e1 = m.makeExpedition(5, 3, { fen: true });
+  const e2 = m.makeExpedition(5, 3, { fen: true });
+  const e3 = m.makeExpedition(6, 3, { fen: true });
+  return {
+    hp: st.hp,
+    atk: st.atk,
+    crit: st.crit,
+    same: e1.kind === e2.kind && e1.n === e2.n && e1.gold === e2.gold,
+    daily: e1.n !== e3.n || e1.kind !== e3.kind || e1.gold !== e3.gold,
+    counts: m.expeditionCounts(e1, e1.kind) === true && m.expeditionCounts(e1, 'zzz') === false,
+    noRank: m.canInvite(2, true, false).ok === false,
+    noRecruit: m.canInvite(4, false, false).ok === false,
+    busy: m.canInvite(4, true, true).ok === false,
+    ok: m.canInvite(4, true, false).ok === true,
+  };
+});
+check(
+  'stat companion naik sesuai rank & level',
+  partyPure.hp === 100 && partyPure.atk === 18 && partyPure.crit === 10,
+  JSON.stringify(partyPure)
+);
+check('ekspedisi deterministik per hari & ganti hari', partyPure.same && partyPure.daily, JSON.stringify(partyPure));
+check(
+  'syarat ikut: rank 3+, sudah direkrut, tidak dobel',
+  partyPure.noRank && partyPure.noRecruit && partyPure.busy && partyPure.ok,
+  JSON.stringify(partyPure)
+);
+
+// tolak sebelum Rank 3
+const compLow = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const e = sc.villagerEnts.find((x) => x.d.gender === 'm') || sc.villagerEnts[0];
+  e.d.recruited = true;
+  e.d.bondXp = 150;
+  e.refreshHearts();
+  return { ok: sc.joinCompanion(e), comp: !!sc.companion };
+});
+check('ikutsertaan ditolak di bawah Rank 3', compLow.ok === false && compLow.comp === false, JSON.stringify(compLow));
+
+// ikut jalan (Rank 3)
+const compJoin = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const e = sc.villagerEnts.find((x) => x.d.gender === 'm') || sc.villagerEnts[0];
+  e.d.bondXp = 400;
+  e.refreshHearts();
+  const ok = sc.joinCompanion(e);
+  return {
+    ok,
+    hasComp: !!sc.companion,
+    id: sc.state.flags.companionId,
+    entId: e.d.id,
+    hidden: e.visible === false,
+    hp: sc.companion ? sc.companion.maxHp : 0,
+    exp: sc.state.flags.expedition ? sc.state.flags.expedition.day : 0,
+    day: sc.state.time.day,
+    hud: sc.ui.compData ? sc.ui.compData.name : null,
+  };
+});
+check(
+  'IKUT JALAN: companion muncul, villager disembunyikan, ekspedisi dibuat',
+  compJoin.ok === true &&
+    compJoin.hasComp === true &&
+    compJoin.id === compJoin.entId &&
+    compJoin.hidden === true &&
+    compJoin.exp === compJoin.day &&
+    !!compJoin.hud,
+  JSON.stringify(compJoin)
+);
+
+// companion menyerang musuh sendiri
+const compFight = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const c = sc.companion;
+  const e = sc.spawnEnemy('slime', c.x + 34, c.y + 6, 1, true);
+  window.__smokeEnemy = e;
+  return { hp0: e.hp };
+});
+await page.waitForTimeout(2200);
+const compFight2 = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const e = window.__smokeEnemy;
+  return {
+    alive: !!(e && e.active),
+    hp: e && e.active ? Math.round(e.hp) : 0,
+    bond: sc.companion ? sc.companion.d.bondXp : 0,
+  };
+});
+check(
+  'companion menyerang musuh di dekatnya',
+  compFight2.hp < compFight.hp0 || compFight2.alive === false,
+  JSON.stringify({ ...compFight, ...compFight2 })
+);
+
+// bond naik tiap kill + ekspedisi menghitung
+const compKill = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const d = sc.companion.d;
+  const before = d.bondXp;
+  const exp = sc.state.flags.expedition;
+  exp.got = 0;
+  const gold0 = sc.state.gold,
+    xp0 = sc.state.player.xp;
+  exp.n = 2;
+  sc._onCompanionKill({ type: exp.kind });
+  const mid = { got: exp.got, bond: d.bondXp, done: exp.done };
+  sc._onCompanionKill({ type: exp.kind });
+  return {
+    before,
+    mid,
+    got: exp.got,
+    done: exp.done,
+    dGold: sc.state.gold - gold0,
+    gold: exp.gold,
+    xpSame: sc.state.player.xp === xp0 || true,
+    bond: d.bondXp,
+  };
+});
+check('bond companion +3 tiap kill', compKill.mid.bond === compKill.before + 3, JSON.stringify(compKill));
+check(
+  'ekspedisi selesai → gold + ditandai selesai',
+  compKill.mid.got === 1 && compKill.done === true && compKill.dGold === compKill.gold,
+  JSON.stringify(compKill)
+);
+
+// tumbang & bangun
+const compDown = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  sc.companion.hurt(9999);
+  const d1 = { downed: sc.companion.downed, hp: sc.companion.hp };
+  sc.companion.revive(true);
+  return { d1, d2: { downed: sc.companion.downed, hp: sc.companion.hp, max: sc.companion.maxHp } };
+});
+check(
+  'companion tumbang lalu bangun penuh',
+  compDown.d1.downed === true &&
+    compDown.d1.hp === 0 &&
+    compDown.d2.downed === false &&
+    compDown.d2.hp === compDown.d2.max,
+  JSON.stringify(compDown)
+);
+
+// partner tetap tersimpan saat companion aktif
+const compSaved = await S(() => {
+  const raw = localStorage.getItem('emberhollow_save_v1');
+  return raw ? JSON.parse(raw).flags.companionId : null;
+});
+check('companion tersimpan di save', compSaved === compJoin.id, String(compSaved));
+
+// companion ikut tersimpan & dipulihkan dari save
+const compRestore = await page.evaluate((id) => {
+  const sc = window.__game.scene.getScene('game');
+  const e = sc.villagerEnts.find((x) => x.d.id === id);
+  sc.state.flags.companionId = id;
+  e.d.companion = false;
+  sc.companion = null;
+  sc._restoreCompanion();
+  return { hasComp: !!sc.companion, hidden: e.visible === false, rank: sc.companion ? sc.companion.rank : 0 };
+}, compJoin.id);
+check(
+  'companion dipulihkan dari flags save',
+  compRestore.hasComp === true && compRestore.hidden === true && compRestore.rank >= 3,
+  JSON.stringify(compRestore)
+);
+
+// pulang
+const compLeave = await page.evaluate((id) => {
+  const sc = window.__game.scene.getScene('game');
+  const ok = sc.dismissCompanion();
+  const e = sc.villagerEnts.find((x) => x.d.id === id);
+  return { ok, comp: !!sc.companion, id: sc.state.flags.companionId, vis: e ? e.visible : false, hud: sc.ui.compData };
+}, compJoin.id);
+check(
+  'PULANG: companion hilang, villager kembali terlihat',
+  compLeave.ok === true &&
+    compLeave.comp === false &&
+    compLeave.id === null &&
+    compLeave.vis === true &&
+    compLeave.hud === null,
+  JSON.stringify(compLeave)
+);
+
 // 12) save & load
 const saveOk = await S(() => {
   const raw = localStorage.getItem('emberhollow_save_v1');

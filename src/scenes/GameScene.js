@@ -32,6 +32,8 @@ import {
   DATE_MIN_RANK,
   PARTNER_RANK,
 } from '../data.js';
+import { Companion } from '../companion.js';
+import { COMPANION, canInvite, makeExpedition, expeditionCounts, companionStats } from '../party.js';
 import { buildWorld, restoreBuildings, placeBuildingSprite, updateCropSprite, canPlace } from '../world.js';
 import { Player, Enemy, Villager, Drop, bondRank, BOND_THRESHOLDS } from '../entities.js';
 import { UI } from '../ui.js';
@@ -113,6 +115,7 @@ export default class GameScene extends Phaser.Scene {
 
     // ---------- villagers ----------
     this.villagerEnts = [];
+    this.companion = null;
     if (this.mode === 'new' || this.state.villagers.length === 0) {
       // 2 wanderer awal di plaza
       for (let i = 0; i < 2; i++) {
@@ -244,6 +247,9 @@ export default class GameScene extends Phaser.Scene {
       if (this.fenWarden) this.fenWarden.homeX = wx;
     }
 
+    // teman seperjalanan yang tersimpan di save (M9)
+    this._restoreCompanion();
+
     this.ui.toast(
       this.mode === 'new'
         ? 'Selamat datang di Emberhollow! Ikuti tutorial di atas. '
@@ -267,6 +273,8 @@ export default class GameScene extends Phaser.Scene {
     this.enemies.getChildren().forEach((e) => e.update(time, delta));
     // villager
     this.villagerEnts.forEach((v) => v.update(time, delta));
+    // teman seperjalanan (M9)
+    if (this.companion) this.companion.update(time, delta);
     // drops magnet
     this._updateDrops(delta);
     // bush regrow
@@ -781,6 +789,7 @@ export default class GameScene extends Phaser.Scene {
       });
       this.peaceTarget = null;
       this.ui.showPeace(false);
+      if (this.companion) this.dismissCompanion(true);
       this.dead = false;
       this.ui.toast(`Kamu pingsan... (-${loss} gold)`, '#e06a6a');
       saveGame(st);
@@ -1028,6 +1037,7 @@ export default class GameScene extends Phaser.Scene {
       this.cameras.main.flash(300, 80, 60, 120);
     }
     this.tutorialNotify('kill');
+    this._onCompanionKill(e);
     // gold
     let g = e.def.gold[0] + Math.floor(Math.random() * (e.def.gold[1] - e.def.gold[0] + 1));
     const goldPct = st.getStats(this.time.now / 1000).goldPct || 0;
@@ -1578,6 +1588,133 @@ export default class GameScene extends Phaser.Scene {
     return true;
   }
 
+  // ---------- M9: teman seperjalanan & ekspedisi ----------
+  companionVillager() {
+    const id = this.state.flags.companionId;
+    if (!id) return null;
+    return this.state.villagers.find((v) => v && v.id === id) || null;
+  }
+  joinCompanion(v) {
+    const st = this.state;
+    const rank = bondRank(v.d.bondXp);
+    const chk = canInvite(rank, v.d.recruited, !!this.companion);
+    if (!chk.ok) {
+      const msg =
+        chk.reason === 'rank'
+          ? DIALOG.compNeedRank
+          : chk.reason === 'sudah'
+            ? DIALOG.compBusy
+            : chk.reason === 'belumRekrut'
+              ? DIALOG.compNeedRecruit
+              : DIALOG.compNeedRank;
+      this.ui.toast(msg, '#e06a6a', 3000);
+      return false;
+    }
+    st.flags.companionId = v.d.id;
+    v.d.companion = true;
+    this.companion = new Companion(this, v.d);
+    // villager-nya "pergi" dari desa selama ikut
+    v.setVisible(false);
+    v.hearts.setVisible(false);
+    v.nameText.setVisible(false);
+    this.ensureExpedition(rank);
+    sfx.play('tame');
+    this.ui.toast(`${v.d.name}: ${DIALOG.compJoined}`, '#ff9ad5', 4200);
+    this.ui.setDialogLine(DIALOG.compJoined);
+    this.tutorialNotify('companion_join');
+    saveGame(st);
+    this.ui.refreshAll();
+    return true;
+  }
+  dismissCompanion(silent = false) {
+    const st = this.state;
+    const id = st.flags.companionId;
+    if (!id) return false;
+    const ent = this.villagerEnts.find((x) => x.d.id === id);
+    if (ent) {
+      ent.setVisible(true);
+      ent.hearts.setVisible(true);
+      ent.nameText.setVisible(true);
+      ent.d.companion = false;
+      ent.setPosition(this.hearth.x - 40, this.hearth.y + 60);
+    }
+    if (this.companion) {
+      this.companion.destroy();
+      this.companion = null;
+    }
+    st.flags.companionId = null;
+    if (!silent) this.ui.toast(DIALOG.compLeave, '#9aa4c0', 3000);
+    saveGame(st);
+    this.ui.refreshAll();
+    return true;
+  }
+  _restoreCompanion() {
+    const d = this.companionVillager();
+    if (!d) return;
+    const ent = this.villagerEnts.find((x) => x.d.id === d.id);
+    if (ent) {
+      ent.setVisible(false);
+      ent.hearts.setVisible(false);
+      ent.nameText.setVisible(false);
+    }
+    d.companion = true;
+    this.companion = new Companion(this, d);
+    this.ensureExpedition(bondRank(d.bondXp));
+  }
+  ensureExpedition(rank) {
+    const st = this.state;
+    const exp = st.flags.expedition;
+    if (exp && exp.day === st.time.day) return exp;
+    st.flags.expedition = makeExpedition(st.time.day, Math.max(1, rank || 1), {
+      fen: !!st.flags.fenOutpost || st.player.level >= 3,
+    });
+    return st.flags.expedition;
+  }
+  dailyParty() {
+    const p = this.companionVillager();
+    if (!p) return;
+    this.ensureExpedition(bondRank(p.bondXp));
+    if (this.companion) this.companion.revive(true);
+    this.ui.toast(`Ekspedisi baru hari ini — cek panel Hubungan (R).`, '#ff9ad5', 3200);
+  }
+  // dipanggil tiap kali musuh mati: bond companion naik + hitung ekspedisi
+  _onCompanionKill(e) {
+    if (!this.companion || !e) return;
+    const st = this.state;
+    const d = this.companion.d;
+    const before = bondRank(d.bondXp);
+    d.bondXp += COMPANION.bondPerKill;
+    const after = bondRank(d.bondXp);
+    if (after > before) {
+      const up = companionStats(after, st.player.level);
+      const ratio = this.companion.maxHp > 0 ? this.companion.hp / this.companion.maxHp : 1;
+      this.companion.rank = after;
+      this.companion.maxHp = up.hp;
+      this.companion.atk = up.atk;
+      this.companion.crit = up.crit;
+      this.companion.hp = Math.min(up.hp, Math.round(up.hp * ratio) + 10);
+      this.ui.toast(`${d.name} makin akrab! Bond Rank ${after} — dia jadi lebih kuat.`, '#ff9ad5', 3600);
+    }
+    const ent = this.villagerEnts.find((x) => x.d.id === d.id);
+    if (ent) ent.refreshHearts();
+    const exp = st.flags.expedition;
+    if (!expeditionCounts(exp, e.type)) return;
+    exp.got += 1;
+    if (exp.got >= exp.n) {
+      exp.done = true;
+      st.gold += exp.gold;
+      st.addXp(exp.xp);
+      d.bondXp += 15;
+      sfx.play('level');
+      this.ui.toast(`${DIALOG.expDone} ${exp.n}× ${exp.name}: +${exp.gold}g, +${exp.xp} XP, Bond +15`, '#8ce87f', 5200);
+      this.floatText(this.player.x, this.player.y - 46, `EKSPEDISI SELESAI +${exp.gold}g`, '#8ce87f');
+      saveGame(st);
+    } else {
+      this.ui.toast(`Ekspedisi ${exp.name}: ${exp.got}/${exp.n}`, '#9aa4c0', 1600);
+    }
+    this.ui.refreshAll();
+  }
+
   villagerSetJob(v, job) {
     v.d.job = job;
     sfx.play('ui');
@@ -1682,6 +1819,7 @@ export default class GameScene extends Phaser.Scene {
       this.ui.toast(`☀ Hari ${st.time.day} — desa selamat dari raid!`, '#8ce87f', 4000);
       this.dailyTrade();
       this.dailyPartnerGift();
+      this.dailyParty();
     } else if (ph.id === 'night' && this.peddlerOpen) {
       this._setPeddlerOpen(false);
       this.ui.toast('Peddler Mira menutup gerobak sampai fajar.', '#9aa4c0', 3000);
@@ -1820,6 +1958,7 @@ export default class GameScene extends Phaser.Scene {
       e.destroy();
     });
     buildFloor(this, floor);
+    if (this.companion) this.companion.warpToPlayer();
     this.tutorialNotify('dungeon_entered');
     this.ui.refreshAll();
   }
@@ -1837,6 +1976,7 @@ export default class GameScene extends Phaser.Scene {
     });
     this.dungeonFloor = 2;
     buildFloor(this, 2);
+    if (this.companion) this.companion.warpToPlayer();
     sfx.play('bell');
     this.tutorialNotify('dungeon_floor2');
   }
@@ -1859,6 +1999,7 @@ export default class GameScene extends Phaser.Scene {
     this.physics.world.setBounds(0, 0, this.villageW, this.villageH);
     this.player.setPosition(back.x, back.y);
     this.player.setVelocity(0, 0);
+    if (this.companion) this.companion.warpToPlayer();
     this.state.player.x = back.x;
     this.state.player.y = back.y;
     this.dark.setAlpha(this.state.phase().dark);

@@ -388,6 +388,8 @@ export class Villager extends Phaser.GameObjects.Sprite {
       }
       return;
     }
+    // sedang ikut bertualang (M9): tidak kerja di desa, ent-nya juga disembunyikan
+    if (this.d.companion) return;
     // job
     this.jobT -= delta;
     if (this.jobT <= 0) {

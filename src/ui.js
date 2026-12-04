@@ -25,6 +25,7 @@ import {
   BOND_RANKS,
 } from './data.js';
 import { bondRank, bondRankName, BOND_THRESHOLDS } from './entities.js';
+import { COMPANION, canInvite, expeditionLine } from './party.js';
 import { sellPrice } from './trade.js';
 import { sfx } from './sfx.js';
 import { xpNeeded } from './state.js';
@@ -92,6 +93,12 @@ export class UI {
     this.hud.add(this.xpBg);
     this.xpText = s.add.text(12, 40, '', TXT(10, C.dim)).setScrollFactor(0);
     this.hud.add(this.xpText);
+    // companion (M9)
+    this.compBg = s.add.graphics();
+    this.hud.add(this.compBg);
+    this.compText = s.add.text(12, 66, '', TXT(10, C.pink)).setScrollFactor(0).setVisible(false);
+    this.hud.add(this.compText);
+    this.compData = null;
     // gold
     this.goldIcon = s.add.image(0, 0, 'i_coin').setScale(1.2).setScrollFactor(0);
     this.hud.add(this.goldIcon);
@@ -187,6 +194,12 @@ export class UI {
     this._slotBg(slot.bg, slot.size, slot.kind === 'hot' && this.state.selectedSlot === slot.index);
   }
 
+  // HUD teman seperjalanan (M9)
+  setCompanion(data) {
+    this.compData = data;
+    this.updateHUD();
+  }
+
   refreshAll() {
     for (const s of this.slots) this.refreshSlot(s);
     this.updateHUD();
@@ -209,6 +222,20 @@ export class UI {
     this.xpBg.fillStyle(0x4a7ab0, 1);
     this.xpBg.fillRect(12, 44, 180 * Math.min(1, st.player.xp / need), 4);
     this.xpText.setText(`XP ${st.player.xp}/${need}`).setPosition(12, 52);
+    // companion
+    this.compBg.clear();
+    if (this.compData) {
+      const c = this.compData;
+      const ratio = c.maxHp > 0 ? Math.max(0, c.hp / c.maxHp) : 0;
+      rr(this.compBg, 10, 78, 150, 7, 2, 0x000000, C.slotBorder, 1);
+      this.compBg.fillStyle(c.downed ? 0x8a5a5a : 0xff9ad5, 1);
+      this.compBg.fillRect(11, 79, 148 * ratio, 5);
+      this.compText
+        .setVisible(true)
+        .setText(`${c.name.split(' ')[0]} ♥${c.rank}  ${c.downed ? 'TUMBANG' : `${c.hp}/${c.maxHp}`}`);
+    } else {
+      this.compText.setVisible(false);
+    }
     // gold
     this.goldIcon.setPosition(948 - 60, 16);
     this.goldText.setText(String(st.gold)).setPosition(948 - 44, 8);
@@ -942,7 +969,7 @@ export class UI {
     cont.add(port);
     rr(s.add.graphics().setScrollFactor(0), 0, 0, 0, 0, 0, 0, 0); // noop guard
     // nama & info
-    const genderIcon = v.d.gender === 'f' ? '♀' : '♂';
+    const genderIcon = v.d.gender === 'f' ? '[F]' : '[M]';
     const info = s.add.text(-260, -80, `${v.d.name} ${genderIcon}`, TXT(14, C.gold)).setScrollFactor(0);
     cont.add(info);
     const jobName = JOBS[v.d.job]?.name || '—';
@@ -964,7 +991,18 @@ export class UI {
     const txt = s.add.text(-260, -28, this._dialogText(), TXT(11, C.text)).setScrollFactor(0).setWordWrapWidth(560);
     cont.add(txt);
     // tombol
-    const bw = 88,
+    const rankNow = bondRank(v.d.bondXp);
+    const canComp = v.d.recruited && rankNow >= COMPANION.minRank && !v.d.companion;
+    const isComp = !!v.d.companion;
+    // hitung jumlah tombol dulu biar lebarnya menyesuaikan (maks 8 tombol)
+    const nBtn =
+      3 +
+      (v.d.gender === 'f' ? 1 : 0) +
+      (rankNow >= DATE_MIN_RANK ? 1 : 0) +
+      (v.d.gender === 'f' && rankNow >= PARTNER_RANK && !v.d.partner ? 1 : 0) +
+      (canComp || isComp ? 1 : 0) +
+      1;
+    const bw = Math.min(88, Math.floor(684 / Math.max(1, nBtn)) - 6),
       bh = 24,
       by = 100 - 34;
     let bx = -350 + 8;
@@ -996,7 +1034,7 @@ export class UI {
       if (v.d.gender === 'f')
         addBtn('♥ Pujian', () => s.villagerCompliment(v), { disabled: v.d.lastComplimentDay === st.time.day });
       // M8: jalan sore (rank 2+) & jadi partner (perempuan, rank 5)
-      const rank = bondRank(v.d.bondXp);
+      const rank = rankNow;
       if (rank >= DATE_MIN_RANK) {
         addBtn(
           'Ajak Jalan',
@@ -1009,6 +1047,19 @@ export class UI {
       }
       if (v.d.gender === 'f' && rank >= PARTNER_RANK && !v.d.partner) {
         addBtn('Jadi Partner', () => s.villagerAskPartner(v), { size: 8, color: 0xd05ae0 });
+      }
+      // M9: ajak jadi teman seperjalanan (Rank 3+), atau suruh pulang
+      if (canComp) {
+        addBtn('Ikut Jalan', () => s.joinCompanion(v), { size: 9, color: 0x2f5a4a });
+      } else if (isComp) {
+        addBtn(
+          'Pulang',
+          () => {
+            s.dismissCompanion();
+            this.closePanel('dialog');
+          },
+          { size: 9, color: 0x5a3a2f }
+        );
       }
       addBtn('Tutup', () => this.closePanel('dialog'));
     } else if (this.dialogMode === 'gift') {
@@ -1223,14 +1274,10 @@ export class UI {
           .setScale(0.6)
           .setScrollFactor(0)
       );
+      const nm = v.name.length > 19 ? `${v.name.slice(0, 18)}…` : v.name;
       cont.add(
         s.add
-          .text(
-            -w / 2 + 34,
-            y,
-            `${v.name} [${v.gender === 'f' ? 'F' : 'M'}]${v.recruited ? '' : ' (wanderer)'}`,
-            TXT(10, C.text)
-          )
+          .text(-w / 2 + 34, y, `${nm} [${v.gender === 'f' ? 'F' : 'M'}]${v.recruited ? '' : ' *'}`, TXT(10, C.text))
           .setScrollFactor(0)
       );
       cont.add(s.add.text(-w / 2 + 220, y, `♥${rank} ${bondRankName(v.bondXp)}`, TXT(10, C.pink)).setScrollFactor(0));
@@ -1238,22 +1285,39 @@ export class UI {
         s.add.text(-w / 2 + 220, y + 12, next ? `${v.bondXp}/${next} XP` : 'maksimal', TXT(8, C.dim)).setScrollFactor(0)
       );
       cont.add(s.add.text(-w / 2 + 360, y, JOBS[v.job]?.name || '—', TXT(10, C.text)).setScrollFactor(0));
-      const status = v.partner
-        ? '♥ PARTNER'
-        : v.gender === 'f' && rank >= PARTNER_RANK
-          ? 'siap dipacari'
-          : v.gender === 'f'
-            ? 'bisa didekati'
-            : 'teman kerja';
+      const status =
+        st.flags.companionId === v.id
+          ? 'sedang ikut'
+          : v.partner
+            ? '♥ PARTNER'
+            : v.gender === 'f' && rank >= PARTNER_RANK
+              ? 'siap dipacari'
+              : v.gender === 'f'
+                ? 'bisa didekati'
+                : 'teman kerja';
       cont.add(s.add.text(-w / 2 + 462, y, status, TXT(9, v.partner ? C.good : C.dim)).setScrollFactor(0));
       y += 26;
     });
+    // ekspedisi harian (M9)
+    const exp = st.flags.expedition;
+    const compV = st.flags.companionId ? st.villagers.find((vv) => vv.id === st.flags.companionId) : null;
+    cont.add(
+      s.add
+        .text(
+          -w / 2 + 16,
+          h / 2 - 100,
+          `${compV ? `Teman seperjalanan: ${compV.name} — HP & serangan otomatis, Bond +3 tiap kill.` : 'Belum ada teman seperjalanan. Tombol IKUT JALAN ada di dialog villager Rank 3+.'}\n${expeditionLine(exp)}`,
+          TXT(9, compV ? C.pink : C.dim)
+        )
+        .setScrollFactor(0)
+        .setWordWrapWidth(w - 40)
+    );
     cont.add(
       s.add
         .text(
           -w / 2 + 16,
           h / 2 - 58,
-          'Tips: hadiah "Loved" +40, pujian +15/hari, jalan sore +45 kalau cocok. Villager laki-laki tetap bisa direkrut, dikasih hadiah, & diberi kerja.',
+          'Tips: hadiah "Loved" +40, pujian +15/hari, jalan sore +45 kalau cocok. Tanda * = belum direkrut. Laki-laki tetap bisa direkrut, dikasih hadiah, kerja, & diajak pergi.',
           TXT(9, C.dim)
         )
         .setScrollFactor(0)

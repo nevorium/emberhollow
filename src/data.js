@@ -949,6 +949,16 @@ export const DIALOG = {
   partnerAlready: 'Kita sudah bersama, bukan? ♥',
   partnerYes: 'Ya! Mulai sekarang aku di sisimu. ♥',
   partnerBuff: 'Partner-mu menemanimu: +5% ATK, +3% CRIT.',
+  // M9 — teman seperjalanan & ekspedisi
+  compInvite: 'Mau aku ikut berkeliling? Aku sudah siap kalau kamu mau.',
+  compJoined: 'Ayo! Aku ikut di belakangmu. Jangan terlalu jauh, ya.',
+  compLeave: 'Aku pulang ke desa dulu. Panggil lagi kalau butuh.',
+  compNeedRank: 'Kita belum cukup akrab untuk pergi bersama (butuh Bond Rank 3).',
+  compNeedRecruit: 'Rekrut dia jadi penduduk dulu sebelum diajak pergi.',
+  compBusy: 'Ada yang sudah menemanimu. Suruh dia pulang dulu.',
+  compDown: 'Aduh... aku tumbang. Sebentar, aku bangun lagi!',
+  expNew: 'Ekspedisi hari ini: bunuh musuh buruan, aku ikut menghitung.',
+  expDone: 'Ekspedisi kelar! Ini upah untuk kita berdua.',
 };
 
 // ------------------------------------------------------------
@@ -1084,6 +1094,12 @@ export const TUTORIAL = [
     event: 'shop_opened',
   },
   {
+    id: 'companion',
+    title: 'Teman Seperjalanan',
+    text: 'Villager yang sudah direkrut dan Bond Rank 3+ bisa diajak pergi: buka dialognya lalu tekan IKUT JALAN. Dia mengikuti di belakangmu, menyerang musuh sendiri, dan bisa tumbang (bangun sendiri setelah 15 detik). Tiap bunuh musuh saat dia ikut, Bond-nya naik +3. Cek ekspedisi harian di panel Hubungan (R).',
+    event: 'companion_join',
+  },
+  {
     id: 'siege',
     title: 'Siege Malam & Tame Leader',
     text: 'Saat MALAM, raid datang dari tepi peta: banyak musuh + SLIME QUEEN (boss). Turunkan HP Queen sampai ≤15% (dia akan yield), lalu tekan T untuk OFFER PEACE — butuh Peace Offering Basket (craft dari Bread + Berry Jam + Cloth). Jika sukses, Queen jadi penduduk (Gel Gardener)!',
@@ -1102,7 +1118,8 @@ export const HELP_TEXT = [
   ['T', 'Offer Peace saat siege leader yield (butuh Peace Offering Basket)'],
   ['Timur', 'Gerbang batu → Ashen Fen (Rank 2): rawa bikin lambat'],
   ['Peddler', 'E di dekat Peddler Mira: beli/jual, jalur dagang, kontrak'],
-  ['R', 'Daftar hubungan: rank ♥, ajak jalan, status partner'],
+  ['R', 'Daftar hubungan: rank ♥, ajak jalan, partner, ekspedisi'],
+  ['Ikut Jalan', 'Tombol di dialog villager (Rank 3+): jadikan teman seperjalanan'],
   ['Esc', 'Tutup panel / menu pause (simpan & keluar)'],
   ['Seret item', 'Pindah antar slot inventaris, hotbar, storage, equipment'],
   ['Klik 2x item', 'Equip (senjata/armor/charm/tool) atau makan (makanan)'],

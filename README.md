@@ -28,7 +28,7 @@ npm run smoke    # uji otomatis end-to-end (butuh Chromium; dev server harus hid
 | Slot equipment: Weapon · Armor · Charm · Axe · Pickaxe (drag untuk equip)                                                 | ✅     |
 | Senjata & mekanik serang: arc attack, crit, jangkauan & cooldown per senjata, dash (SHIFT)                                | ✅     |
 | Starter kit (50 gold, senjata, tunic, axe, pick, bread, potion, rope, seed, plank/stone/fiber)                            | ✅     |
-| Tutorial bertahap 22 langkah (muncul sesuai mekanik baru, ada checklist & tombol lewati)                                  | ✅     |
+| Tutorial bertahap 23 langkah (muncul sesuai mekanik baru, ada checklist & tombol lewati)                                  | ✅     |
 | Farming: bangun plot → bajak → tanam → tumbuh → panen                                                                     | ✅     |
 | Looting: drop item + magnet pickup, drop dari musuh/pohon/batu                                                            | ✅     |
 | Rekrut villager (1 rumah = 1 penduduk), job, gift, bond ♥, pujian                                                         | ✅     |
@@ -55,12 +55,15 @@ npm run smoke    # uji otomatis end-to-end (butuh Chromium; dev server harus hid
 | **Kontrak kiriman** harian: bawa N barang → gold + XP, langsung diganti kontrak baru                                      | ✅     |
 | Pedagang tutup gerobak saat malam, buka lagi saat fajar dengan stok & kontrak baru                                        | ✅     |
 | **BOND & PARTNER** (M8): rank ♥ 1–5, jalan sore (+45 kalau cocok, sekali/hari), status partner + buff +5% ATK / +3% CRIT  | ✅     |
+| **TEMAN SEPERJALANAN** (M9): villager Rank 3+ ikut berkeliling, serang musuh otomatis, bisa tumbang & bangun sendiri      | ✅     |
+| **Ekspedisi harian** (M9): target buruan per hari (deterministik), hadiah gold + XP + Bond                                | ✅     |
 | Panel **Hubungan** (`R`): rank, XP ke rank berikutnya, kerja, status tiap villager + hadiah kecil partner tiap fajar      | ✅     |
 | Save/load localStorage (`emberhollow_save_v1`), autosave 30 detik                                                         | ✅     |
 
 GDD lengkap (5 region, merchant, dungeon rank tinggi) belum semua masuk slice ini — struktur datanya sudah
-disiapkan untuk ekspansi M9+. Milestone **M4** (dungeon + boss + artifact), **M6** (region kedua: Ashen Fen),
-**M7** (pedagang + jalur dagang + kontrak), dan **M8** (bond, kencan, partner) **selesai**.
+disiapkan untuk ekspansi M10+. Milestone **M4** (dungeon + boss + artifact), **M6** (region kedua: Ashen Fen),
+**M7** (pedagang + jalur dagang + kontrak), **M8** (bond, kencan, partner), dan **M9** (teman
+seperjalanan + ekspedisi harian) **selesai**.
 
 ## Dungeon: Rootmaw Burrow
 
@@ -158,6 +161,34 @@ Angka rank, preferensi, dan pilihan kencan ada di `src/data.js` (`BOND_RANKS`, `
 ![jalan sore](shots/18-date.png)
 ![panel hubungan](shots/19-bond.png)
 ![partner](shots/20-partner.png)
+
+## Teman Seperjalanan & Ekspedisi (M9)
+
+Villager yang sudah direkrut dan sudah **Bond Rank 3** bisa diajak keluar desa. Buka dialognya, tekan
+**IKUT JALAN** — dia keluar dari desa (ent-nya disembunyikan, job-nya berhenti) dan muncul di belakangmu
+sebagai companion. Tekan **PULANG** di dialog yang sama untuk mengembalikannya.
+
+- Mengikuti player dengan jarak ~42 px; kalau ketinggalan lebih dari 260 px dia langsung menyusul
+  (biar tidak nyangkut di dinding dungeon).
+- **Menyerang sendiri**: musuh terdekat dalam 86 px, tiap 850 ms. Musuh yang menempel (≤22 px) juga melukainya.
+- **Tumbang** saat HP 0 (sprite memudar) → bangun sendiri setelah **15 detik** dengan 45% HP.
+  Kalau kamu mati, dia otomatis pulang ke desa.
+- **Bond naik +3 tiap musuh yang mati** selama dia ikut. Rank naik = stat naik (max HP & ATK) seketika.
+- HUD kiri-atas menampilkan nama, rank ♥, dan bar HP companion; ikut masuk dungeon & ikut keluar.
+- Stat: `HP = 34 + 18×rank + 6×level`, `ATK = 5 + 3.5×rank + 1.3×level`, `CRIT = 4 + 2×rank`.
+
+**Ekspedisi harian** dibuat saat companion pertama ikut dan diganti tiap fajar (seed = hari + rank, jadi
+selalu sama untuk hari yang sama): misal _bunuh 7× Slime → 85g + 47 XP_. Buruan Rank 2+ (Bog Wraith,
+Cinder Boar) hanya muncul kalau Fen Outpost sudah terbuka. Selesai → gold + XP + Bond +15, dan di panel
+Hubungan (`R`) status villager berubah jadi "sedang ikut".
+
+Angka & fungsi murni ada di `src/party.js` (`COMPANION`, `companionStats`, `makeExpedition`,
+`expeditionCounts`, `canInvite`), sedangkan AI-nya di `src/companion.js`; pengikatnya
+`scene.joinCompanion()` / `scene.dismissCompanion()` / `scene._onCompanionKill()`.
+
+![companion](shots/21-companion.png)
+![ekspedisi](shots/22-expedition.png)
+![companion di dungeon](shots/23-companion-dungeon.png)
 
 ## Kontrol
 

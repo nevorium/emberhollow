@@ -8,12 +8,13 @@ import Phaser from 'phaser';
 import { TILE, ITEMS, genSettlerName } from './data.js';
 import { generateFloor, DGID, CHEST_LOOT, ROOM_LABEL } from './dungeon.js';
 import { sfx } from './sfx.js';
+import { worldDepth } from './gfx/depth.js';
 
 const T = TILE;
 
 function addProp(scene, x, y, tex, kind, data = {}) {
   const p = scene.dungeonProps.create(x, y, tex);
-  p.setDepth(4);
+  p.setDepth(worldDepth(y + (p.displayHeight || 24) / 2));
   p.setData({ kind, ...data });
   if (p.body) {
     p.body.setSize(Math.min(p.width, T * 0.9), Math.min(p.height, T * 0.7));

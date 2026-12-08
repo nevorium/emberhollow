@@ -315,8 +315,7 @@ export class UI {
       return;
     }
     // jangan tampilkan banner saat panel penuh terbuka (biar judul panel tidak tertutup)
-    if (!this.anyPanelOpen()) c.setVisible(true);
-    c.setVisible(true);
+    c.setVisible(!this.anyPanelOpen());
     this.tutTitle.setText(`TUTORIAL ${idx + 1}/${total} — ${step.title}`);
     let txt = step.text;
     if (step.events) {

@@ -5,6 +5,10 @@
 // ============================================================
 import Phaser from 'phaser';
 import { TILE, MAP_W, MAP_H, GID, BUILDINGS, VILLAGE_CX, VILLAGE_CY, RIDGE_X0, RIDGE_X1, FEN_X0 } from './data.js';
+import { worldDepth } from './gfx/depth.js';
+
+// depth prop/bangunan dari titik kaki (biar karakter bisa lewat di belakang/depan)
+const sortDepth = (spr) => spr.setDepth(worldDepth(spr.y + (spr.displayHeight || spr.height || 0) / 2));
 
 export function buildWorld(scene, state) {
   const W = MAP_W * TILE,
@@ -122,6 +126,7 @@ export function buildWorld(scene, state) {
       const id = `t${oid++}`;
       if (destroyed.has(id)) return;
       const t = scene.trees.create(tx * TILE + 16, ty * TILE + 20, 'tree');
+      sortDepth(t);
       t.setData({ id, kind: 'tree', hp: 3, maxHp: 3 });
       t.body.setSize(18, 14);
       t.body.setOffset(9, 32);
@@ -135,6 +140,7 @@ export function buildWorld(scene, state) {
       const id = `r${oid++}`;
       if (destroyed.has(id)) return;
       const r = scene.rocks.create(tx * TILE + 15, ty * TILE + 12, 'rock');
+      sortDepth(r);
       r.setData({ id, kind: 'rock', hp: 4, maxHp: 4 });
       r.body.setSize(24, 16);
       r.body.setOffset(3, 6);
@@ -148,6 +154,7 @@ export function buildWorld(scene, state) {
       const id = `b${oid++}`;
       if (destroyed.has(id)) return;
       const b = scene.bushes.create(tx * TILE + 13, ty * TILE + 11, 'bush');
+      sortDepth(b);
       b.setData({ id, kind: 'bush', hp: 2, maxHp: 2, regrowAt: 0 });
     });
   }
@@ -161,6 +168,7 @@ export function buildWorld(scene, state) {
       const id = `d${oid++}`;
       if (destroyed.has(id)) return;
       const t = scene.trees.create(tx * TILE + 16, ty * TILE + 22, 'tree_dead');
+      sortDepth(t);
       t.setData({ id, kind: 'tree', fen: true, hp: 2, maxHp: 2 });
       t.body.setSize(16, 12);
       t.body.setOffset(12, 40);
@@ -174,6 +182,7 @@ export function buildWorld(scene, state) {
       const id = `a${oid++}`;
       if (destroyed.has(id)) return;
       const r = scene.rocks.create(tx * TILE + 15, ty * TILE + 13, 'rock_ash');
+      sortDepth(r);
       r.setData({ id, kind: 'rock', fen: true, hp: 3, maxHp: 3 });
       r.body.setSize(24, 16);
       r.body.setOffset(3, 7);
@@ -187,6 +196,7 @@ export function buildWorld(scene, state) {
       const id = `f${oid++}`;
       if (destroyed.has(id)) return;
       const b = scene.bushes.create(tx * TILE + 14, ty * TILE + 14, 'reed');
+      sortDepth(b);
       b.setData({ id, kind: 'reed', fen: true, hp: 2, maxHp: 2, regrowAt: 0 });
       b.body.setSize(20, 12);
       b.body.setOffset(4, 20);
@@ -221,6 +231,7 @@ export function buildWorld(scene, state) {
   hh.body.setSize(TILE * 2.6, TILE * 2.2);
   hh.body.setOffset(TILE * 0.2, TILE * 0.9);
   hh.refreshBody();
+  sortDepth(hh);
   scene.hearthSprite = hh;
   scene.hearth.x = hh.x;
   scene.hearth.y = hh.y;
@@ -229,11 +240,11 @@ export function buildWorld(scene, state) {
   const bx = burrowX * TILE + TILE * 0.5;
   const by = burrowY * TILE + TILE * 0.5;
   const burrow = scene.solids.create(bx, by, 'b_burrow');
-  burrow.setDepth(3);
   burrow.setData({ kind: 'building', btype: 'burrow' });
   burrow.body.setSize(TILE * 2.0, TILE * 0.9);
   burrow.body.setOffset((burrow.width - TILE * 2.0) / 2, burrow.height - TILE * 1.1);
   burrow.refreshBody();
+  sortDepth(burrow);
   scene.burrow = burrow;
   for (let yy = burrowY - 1; yy <= burrowY + 1; yy++) {
     for (let xx = burrowX - 1; xx <= burrowX + 2; xx++) {
@@ -251,22 +262,24 @@ export function buildWorld(scene, state) {
   w1.body.setSize(TILE * 0.7, TILE * 0.9);
   w1.body.setOffset(w1.width / 2 - 10, w1.height - TILE);
   w1.refreshBody();
+  sortDepth(w1);
   const w2 = scene.solids.create(postX, (cy + 3.1) * TILE, 'b_waystone').setScale(1.15);
   w2.setData({ kind: 'building', btype: 'waystone' });
   w2.body.setSize(TILE * 0.7, TILE * 0.9);
   w2.body.setOffset(w2.width / 2 - 10, w2.height - TILE);
   w2.refreshBody();
+  sortDepth(w2);
   scene.gate = { x: (RIDGE_X0 + 0.5) * TILE, y: gateY, tx: RIDGE_X0, ty: cy };
 
   // ---------- Fen Outpost (waypoint) ----------
   const opTx = FEN_X0 + 5,
     opTy = cy - 4;
   const op = scene.solids.create((opTx + 0.5) * TILE, (opTy + 0.5) * TILE, 'b_outpost');
-  op.setDepth(3);
   op.setData({ kind: 'building', btype: 'outpost' });
   op.body.setSize(TILE * 1.6, TILE * 1.0);
   op.body.setOffset((op.width - TILE * 1.6) / 2, op.height - TILE * 1.3);
   op.refreshBody();
+  sortDepth(op);
   scene.outpost = op;
   for (let yy = opTy; yy <= opTy + 1; yy++) {
     for (let xx = opTx - 1; xx <= opTx + 1; xx++) {
@@ -302,6 +315,7 @@ export function placeBuildingSprite(scene, b, fromSave = false) {
     scene.plots.push(spr);
   } else {
     spr = scene.solids.create(x, y, def.icon);
+    sortDepth(spr);
     spr.setData({ kind: 'building', btype: b.type, b });
     const bw = def.w * TILE * 0.92,
       bh = def.h * TILE * 0.8;

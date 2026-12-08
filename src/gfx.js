@@ -3,6 +3,7 @@
 // tidak butuh file aset eksternal.
 // ============================================================
 import { TILE } from './data.js';
+import { PAL } from './gfx/palette.js';
 
 function tex(scene, key, w, h, draw) {
   if (scene.textures.exists(key)) return;
@@ -22,11 +23,11 @@ const R = (c, x, y, w, h, col) => {
 // Penting: data tilemap memakai index 1..5 (GID), jadi frame harus digeser satu slot.
 function drawTiles(scene) {
   tex(scene, 'tiles', TILE * 11, TILE, (c) => {
-    R(c, 0, 0, 32, 32, '#4f9b47'); // slot 0 (tidak dipakai, hanya placeholder)
+    R(c, 0, 0, 32, 32, PAL.terrain.grass); // slot 0 (tidak dipakai, hanya placeholder)
     c.save();
     c.translate(TILE, 0); // semua tile bergeser +1 slot → GID N = frame N
     // 0 grass
-    R(c, 0, 0, 32, 32, '#4f9b47');
+    R(c, 0, 0, 32, 32, PAL.terrain.grass);
     const g1 = [
       [3, 5],
       [12, 3],
@@ -39,9 +40,9 @@ function drawTiles(scene) {
       [14, 12],
       [29, 4],
     ];
-    for (const [x, y] of g1) R(c, x, y, 2, 2, '#459040');
+    for (const [x, y] of g1) R(c, x, y, 2, 2, PAL.terrain.grassDark);
     // 1 grass2
-    R(c, 32, 0, 32, 32, '#54a44d');
+    R(c, 32, 0, 32, 32, PAL.terrain.grassAlt);
     const g2 = [
       [4, 8],
       [16, 5],
@@ -52,17 +53,17 @@ function drawTiles(scene) {
       [6, 15],
       [13, 29],
     ];
-    for (const [x, y] of g2) R(c, 32 + x, y, 2, 2, '#4a9443');
-    R(c, 36, 18, 3, 3, '#5fb356');
-    R(c, 22, 10, 2, 4, '#5fb356'); // bunga kecil
+    for (const [x, y] of g2) R(c, 32 + x, y, 2, 2, PAL.terrain.grassDark);
+    R(c, 36, 18, 3, 3, PAL.terrain.grassDot);
+    R(c, 22, 10, 2, 4, PAL.terrain.grassDot); // bunga kecil
     // 2 water
-    R(c, 64, 0, 32, 32, '#2b62c4');
+    R(c, 64, 0, 32, 32, PAL.terrain.water);
     for (let y = 4; y < 32; y += 8) {
-      R(c, 64 + (y % 16), y, 8, 2, '#4d86dd');
-      R(c, 64 + ((y + 8) % 16) + 8, y + 4, 6, 2, '#3a74cf');
+      R(c, 64 + (y % 16), y, 8, 2, PAL.terrain.waterLight);
+      R(c, 64 + ((y + 8) % 16) + 8, y + 4, 6, 2, PAL.terrain.waterMid);
     }
     // 3 dirt (plaza / jalan)
-    R(c, 96, 0, 32, 32, '#8a6a45');
+    R(c, 96, 0, 32, 32, PAL.terrain.dirt);
     const d = [
       [5, 6],
       [14, 3],
@@ -74,13 +75,13 @@ function drawTiles(scene) {
       [16, 13],
       [26, 29],
     ];
-    for (const [x, y] of d) R(c, 96 + x, y, 2, 2, '#7a5c3a');
+    for (const [x, y] of d) R(c, 96 + x, y, 2, 2, PAL.terrain.dirtDark);
     // 4 tilled soil
-    R(c, 128, 0, 32, 32, '#6b4c2e');
-    for (let y = 3; y < 32; y += 6) R(c, 128, y, 32, 2, '#59401f');
-    for (let x = 4; x < 32; x += 8) R(c, 128 + x, 0, 2, 32, '#5f4526');
+    R(c, 128, 0, 32, 32, PAL.terrain.soil);
+    for (let y = 3; y < 32; y += 6) R(c, 128, y, 32, 2, PAL.terrain.soilDark);
+    for (let x = 4; x < 32; x += 8) R(c, 128 + x, 0, 2, 32, PAL.terrain.soilMid);
     // 5 ash (tanah Ashen Fen) — abu-abu hangat penuh kerak
-    R(c, 160, 0, 32, 32, '#6b6257');
+    R(c, 160, 0, 32, 32, PAL.terrain.ash);
     const ash = [
       [3, 4],
       [11, 2],
@@ -95,17 +96,17 @@ function drawTiles(scene) {
       [9, 18],
       [19, 8],
     ];
-    for (const [x, y] of ash) R(c, 160 + x, y, 2, 2, '#5c5349');
+    for (const [x, y] of ash) R(c, 160 + x, y, 2, 2, PAL.terrain.ashDark);
     for (const [x, y] of [
       [8, 7],
       [23, 18],
       [12, 21],
       [26, 4],
     ])
-      R(c, 160 + x, y, 3, 2, '#7d7367');
-    R(c, 160, 0, 32, 1, '#7a7064');
+      R(c, 160 + x, y, 3, 2, PAL.terrain.ashLight);
+    R(c, 160, 0, 32, 1, PAL.terrain.ashMid);
     // 6 marsh (rawa: bisa dilalui tapi lambat)
-    R(c, 192, 0, 32, 32, '#4a5742');
+    R(c, 192, 0, 32, 32, PAL.terrain.marsh);
     for (const [x, y, w] of [
       [2, 7, 9],
       [14, 4, 7],
@@ -115,8 +116,8 @@ function drawTiles(scene) {
       [25, 27, 6],
       [8, 28, 5],
     ]) {
-      R(c, 192 + x, y, w, 2, '#3d4a38');
-      R(c, 192 + x + 1, y + 2, w - 2, 1, '#59694b');
+      R(c, 192 + x, y, w, 2, PAL.terrain.marshDark);
+      R(c, 192 + x + 1, y + 2, w - 2, 1, PAL.terrain.marshMid);
     }
     for (const [x, y] of [
       [9, 12],
@@ -125,18 +126,18 @@ function drawTiles(scene) {
       [27, 6],
       [5, 22],
     ])
-      R(c, 192 + x, y, 2, 2, '#6b7d58');
+      R(c, 192 + x, y, 2, 2, PAL.terrain.marshReed);
     for (const [x, y] of [
       [11, 3],
       [24, 24],
       [6, 12],
     ])
-      R(c, 192 + x, y, 2, 3, '#6f7f4a');
+      R(c, 192 + x, y, 2, 3, PAL.terrain.marshAlgae);
     // 7 ridge (punggungan batu pemisah region)
-    R(c, 224, 0, 32, 32, '#4a4750');
+    R(c, 224, 0, 32, 32, PAL.terrain.rock);
     for (let y = 0; y < 32; y += 6) {
-      R(c, 224, y, 32, 2, '#3a3740');
-      for (let x = y % 12 === 0 ? 0 : 6; x < 32; x += 12) R(c, 224 + x, y, 2, 6, '#3a3740');
+      R(c, 224, y, 32, 2, PAL.terrain.rockDark);
+      for (let x = y % 12 === 0 ? 0 : 6; x < 32; x += 12) R(c, 224 + x, y, 2, 6, PAL.terrain.rockDark);
     }
     for (const [x, y] of [
       [4, 8],
@@ -144,10 +145,10 @@ function drawTiles(scene) {
       [24, 10],
       [9, 27],
     ])
-      R(c, 224 + x, y, 5, 3, '#5b5866');
-    R(c, 224, 0, 32, 2, '#6a6776');
+      R(c, 224 + x, y, 5, 3, PAL.terrain.rockMid);
+    R(c, 224, 0, 32, 2, PAL.terrain.rockLight);
     // 8 ash2 (variasi biar tanah abu tidak berpola kotak)
-    R(c, 256, 0, 32, 32, '#6d6459');
+    R(c, 256, 0, 32, 32, PAL.terrain.ash2);
     for (const [x, y] of [
       [2, 3],
       [9, 6],
@@ -169,11 +170,11 @@ function drawTiles(scene) {
       [4, 19],
       [19, 5],
     ])
-      R(c, 256 + x, y, 3, 2, '#7f7466');
+      R(c, 256 + x, y, 3, 2, PAL.terrain.ashLight2);
     R(c, 256 + 6, 22, 8, 1, '#5b5249');
     R(c, 256, 31, 32, 1, '#5b5249');
     // 9 marsh2 (variasi rawa)
-    R(c, 288, 0, 32, 32, '#4b5843');
+    R(c, 288, 0, 32, 32, PAL.terrain.marsh2);
     for (const [x, y, w] of [
       [3, 4, 8],
       [15, 9, 9],
@@ -182,8 +183,8 @@ function drawTiles(scene) {
       [10, 26, 6],
       [25, 3, 5],
     ]) {
-      R(c, 288 + x, y, w, 2, '#3e4b39');
-      R(c, 288 + x + 1, y + 2, w - 2, 1, '#5a6a4c');
+      R(c, 288 + x, y, w, 2, PAL.terrain.marshDark2);
+      R(c, 288 + x + 1, y + 2, w - 2, 1, PAL.terrain.marshMid2);
     }
     for (const [x, y] of [
       [17, 14],
@@ -191,8 +192,8 @@ function drawTiles(scene) {
       [27, 17],
       [12, 7],
     ])
-      R(c, 288 + x, y, 2, 2, '#6d7f5a');
-    R(c, 288, 30, 32, 2, '#3a4636');
+      R(c, 288 + x, y, 2, 2, PAL.terrain.marshReed2);
+    R(c, 288, 30, 32, 2, PAL.terrain.marshEdge);
     c.restore();
   });
 }
@@ -237,7 +238,7 @@ function drawFenNature(scene) {
     R(c, 30, 26, 6, 4, '#ffef9a');
   });
   tex(scene, 'rock_ash', 32, 28, (c) => {
-    R(c, 3, 11, 26, 15, '#3a3740');
+    R(c, 3, 11, 26, 15, PAL.terrain.rockDark);
     R(c, 6, 6, 20, 10, '#4e4a55');
     R(c, 9, 3, 14, 8, '#645f70');
     R(c, 11, 2, 8, 4, '#7b7588');
@@ -245,7 +246,7 @@ function drawFenNature(scene) {
     R(c, 9, 14, 10, 2, '#c06a2c');
     R(c, 18, 18, 8, 2, '#96501f');
     R(c, 6, 21, 5, 2, '#c06a2c');
-    R(c, 13, 8, 4, 2, '#e08a3c');
+    R(c, 13, 8, 4, 2, PAL.nature.ore);
     // retak
     R(c, 22, 9, 2, 10, '#2b2832');
     R(c, 8, 17, 2, 6, '#2b2832');
@@ -280,9 +281,9 @@ function drawFenNature(scene) {
     R(c, 49, 8, 12, 9, '#a33f2c');
     R(c, 49, 11, 12, 3, '#e8c84e');
     // api unggun
-    R(c, 36, 44, 20, 5, '#6b6257');
-    R(c, 38, 41, 6, 4, '#3a3740');
-    R(c, 46, 41, 6, 4, '#3a3740');
+    R(c, 36, 44, 20, 5, PAL.terrain.ash);
+    R(c, 38, 41, 6, 4, PAL.terrain.rockDark);
+    R(c, 46, 41, 6, 4, PAL.terrain.rockDark);
     R(c, 42, 34, 8, 9, '#e0702a');
     R(c, 44, 30, 5, 8, '#f2c531');
     R(c, 45, 27, 3, 6, '#fff2c0');
@@ -403,7 +404,7 @@ function drawTrade(scene) {
     R(c, 14, 30, 4, 3, '#2c2438');
     // selempang + tas
     R(c, 7, 14, 12, 2, '#d8b25a');
-    R(c, 18, 18, 5, 6, '#8a6840');
+    R(c, 18, 18, 5, 6, PAL.build.wood);
     R(c, 19, 19, 3, 2, '#c9a55a');
     // tangan
     R(c, 5, 16, 2, 8, '#e8b98a');
@@ -413,12 +414,12 @@ function drawTrade(scene) {
     // kanopi
     R(c, 4, 2, 40, 3, '#b88a4a');
     R(c, 4, 2, 40, 1, '#d8ab68');
-    R(c, 6, 5, 2, 6, '#8a6840');
-    R(c, 40, 5, 2, 6, '#8a6840');
+    R(c, 6, 5, 2, 6, PAL.build.wood);
+    R(c, 40, 5, 2, 6, PAL.build.wood);
     // bak gerobak
-    R(c, 5, 14, 38, 12, '#7a5230');
+    R(c, 5, 14, 38, 12, PAL.build.plankDark);
     R(c, 5, 14, 38, 3, '#94663c');
-    for (let x = 9; x < 42; x += 8) R(c, x, 15, 1, 11, '#6b4423');
+    for (let x = 9; x < 42; x += 8) R(c, x, 15, 1, 11, PAL.nature.trunk);
     // peti-peti
     R(c, 9, 7, 12, 7, '#a07a44');
     R(c, 9, 7, 12, 2, '#c09a5c');
@@ -440,7 +441,7 @@ function drawTrade(scene) {
     c.arc(35, 29, 2, 0, 7);
     c.fill();
     // tiang tarik
-    R(c, 42, 17, 6, 2, '#8a6840');
+    R(c, 42, 17, 6, 2, PAL.build.wood);
   });
 }
 
@@ -448,7 +449,7 @@ function drawTrade(scene) {
 function drawPlayer(scene) {
   tex(scene, 'player', 24, 32, (c) => {
     R(c, 8, 2, 8, 8, '#e8b98a'); // kepala
-    R(c, 7, 0, 10, 5, '#6b4423'); // rambut
+    R(c, 7, 0, 10, 5, PAL.nature.trunk); // rambut
     R(c, 8, 6, 2, 2, '#222');
     R(c, 14, 6, 2, 2, '#222'); // mata
     R(c, 7, 10, 10, 11, '#3f6fd1'); // baju
@@ -518,17 +519,17 @@ function drawEnemies(scene) {
     R(c, 11, 14, 4, 2, '#2c7a28');
   });
   tex(scene, 'e_boar', 34, 24, (c) => {
-    R(c, 6, 8, 22, 12, '#7a5230');
-    R(c, 24, 6, 8, 10, '#8a5f38'); // badan + kepala
-    R(c, 30, 10, 4, 5, '#9c6f42'); // moncong
+    R(c, 6, 8, 22, 12, PAL.build.plankDark);
+    R(c, 24, 6, 8, 10, PAL.build.plank); // badan + kepala
+    R(c, 30, 10, 4, 5, PAL.build.plank); // moncong
     R(c, 28, 8, 2, 3, '#fff');
     R(c, 32, 8, 2, 3, '#fff'); // taring
     R(c, 26, 7, 2, 2, '#111'); // mata
-    R(c, 8, 4, 4, 5, '#5e3d22');
-    R(c, 16, 4, 4, 5, '#5e3d22'); // telinga
+    R(c, 8, 4, 4, 5, PAL.build.woodDark);
+    R(c, 16, 4, 4, 5, PAL.build.woodDark); // telinga
     R(c, 8, 20, 4, 4, '#4a2f1a');
     R(c, 20, 20, 4, 4, '#4a2f1a'); // kaki
-    R(c, 4, 8, 3, 8, '#5e3d22'); // ekor samping
+    R(c, 4, 8, 3, 8, PAL.build.woodDark); // ekor samping
   });
   tex(scene, 'e_queen', 44, 36, (c) => {
     R(c, 6, 12, 32, 22, '#9a5fd0');
@@ -566,20 +567,20 @@ function drawEnemies(scene) {
 // ---------- obstacle alam ----------
 function drawNature(scene) {
   tex(scene, 'tree', 36, 48, (c) => {
-    R(c, 14, 28, 8, 20, '#6b4423');
-    R(c, 14, 28, 3, 20, '#7d5330');
-    c.fillStyle = '#2e6b2e';
+    R(c, 14, 28, 8, 20, PAL.nature.trunk);
+    R(c, 14, 28, 3, 20, PAL.nature.trunkLight);
+    c.fillStyle = PAL.nature.leafDark;
     c.beginPath();
     c.arc(18, 16, 14, 0, 7);
     c.fill();
-    c.fillStyle = '#3d8a3a';
+    c.fillStyle = PAL.nature.leafMid;
     c.beginPath();
     c.arc(12, 20, 9, 0, 7);
     c.fill();
     c.beginPath();
     c.arc(24, 20, 9, 0, 7);
     c.fill();
-    c.fillStyle = '#55a84e';
+    c.fillStyle = PAL.nature.leafLight;
     c.beginPath();
     c.arc(16, 12, 7, 0, 7);
     c.fill();
@@ -588,12 +589,12 @@ function drawNature(scene) {
     c.fill();
   });
   tex(scene, 'tree_hit', 36, 48, (c) => {
-    R(c, 14, 28, 8, 20, '#6b4423');
-    c.fillStyle = '#2e6b2e';
+    R(c, 14, 28, 8, 20, PAL.nature.trunk);
+    c.fillStyle = PAL.nature.leafDark;
     c.beginPath();
     c.arc(18, 16, 14, 0, 7);
     c.fill();
-    c.fillStyle = '#55a84e';
+    c.fillStyle = PAL.nature.leafLight;
     c.beginPath();
     c.arc(20, 13, 6, 0, 7);
     c.fill();
@@ -601,24 +602,24 @@ function drawNature(scene) {
     R(c, 26, 22, 6, 4, '#ffef9a');
   });
   tex(scene, 'stump', 20, 14, (c) => {
-    R(c, 2, 6, 16, 8, '#6b4423');
-    R(c, 4, 4, 12, 4, '#8a5f38');
-    R(c, 6, 5, 3, 2, '#5e3d22');
-    R(c, 11, 5, 3, 2, '#5e3d22');
+    R(c, 2, 6, 16, 8, PAL.nature.trunk);
+    R(c, 4, 4, 12, 4, PAL.build.plank);
+    R(c, 6, 5, 3, 2, PAL.build.woodDark);
+    R(c, 11, 5, 3, 2, PAL.build.woodDark);
   });
   tex(scene, 'rock', 30, 24, (c) => {
-    R(c, 3, 8, 24, 14, '#8d8d96');
-    R(c, 6, 4, 18, 8, '#a5a5ae');
-    R(c, 9, 6, 6, 3, '#c2c2ca');
-    R(c, 3, 18, 24, 4, '#6f6f78');
-    R(c, 20, 6, 3, 3, '#7b7b84');
-    R(c, 8, 12, 3, 3, '#7b7b84');
+    R(c, 3, 8, 24, 14, PAL.nature.stone);
+    R(c, 6, 4, 18, 8, PAL.nature.stoneLight);
+    R(c, 9, 6, 6, 3, PAL.nature.stoneHi);
+    R(c, 3, 18, 24, 4, PAL.nature.stoneDark);
+    R(c, 20, 6, 3, 3, PAL.nature.stoneMid);
+    R(c, 8, 12, 3, 3, PAL.nature.stoneMid);
     // urat tembaga
-    R(c, 12, 10, 4, 2, '#e08a3c');
-    R(c, 16, 14, 3, 2, '#e08a3c');
+    R(c, 12, 10, 4, 2, PAL.nature.ore);
+    R(c, 16, 14, 3, 2, PAL.nature.ore);
   });
   tex(scene, 'bush', 26, 22, (c) => {
-    c.fillStyle = '#2e6b2e';
+    c.fillStyle = PAL.nature.leafDark;
     c.beginPath();
     c.arc(9, 12, 8, 0, 7);
     c.fill();
@@ -628,7 +629,7 @@ function drawNature(scene) {
     c.beginPath();
     c.arc(13, 7, 7, 0, 7);
     c.fill();
-    c.fillStyle = '#3d8a3a';
+    c.fillStyle = PAL.nature.leafMid;
     c.beginPath();
     c.arc(11, 10, 4, 0, 7);
     c.fill();
@@ -641,7 +642,7 @@ function drawNature(scene) {
     R(c, 20, 9, 2, 2, '#d33b3b');
   });
   tex(scene, 'bush_empty', 26, 22, (c) => {
-    c.fillStyle = '#2e6b2e';
+    c.fillStyle = PAL.nature.leafDark;
     c.beginPath();
     c.arc(9, 12, 8, 0, 7);
     c.fill();
@@ -651,7 +652,7 @@ function drawNature(scene) {
     c.beginPath();
     c.arc(13, 7, 7, 0, 7);
     c.fill();
-    c.fillStyle = '#3d8a3a';
+    c.fillStyle = PAL.nature.leafMid;
     c.beginPath();
     c.arc(11, 10, 4, 0, 7);
     c.fill();
@@ -661,60 +662,60 @@ function drawNature(scene) {
 // ---------- bangunan ----------
 function drawBuildings(scene) {
   tex(scene, 'b_hearth', 96, 88, (c) => {
-    R(c, 8, 40, 80, 44, '#9a9aa2');
-    R(c, 4, 36, 88, 8, '#7c7c86');
-    R(c, 8, 40, 80, 6, '#b5b5bd');
-    c.fillStyle = '#8a4a2a';
+    R(c, 8, 40, 80, 44, PAL.build.stone);
+    R(c, 4, 36, 88, 8, PAL.build.stoneDark);
+    R(c, 8, 40, 80, 6, PAL.build.stoneLight);
+    c.fillStyle = PAL.build.roof;
     c.beginPath();
     c.moveTo(2, 42);
     c.lineTo(48, 8);
     c.lineTo(94, 42);
     c.closePath();
     c.fill();
-    c.fillStyle = '#a85f38';
+    c.fillStyle = PAL.build.roofLight;
     c.beginPath();
     c.moveTo(10, 42);
     c.lineTo(48, 14);
     c.lineTo(86, 42);
     c.closePath();
     c.fill();
-    R(c, 40, 56, 16, 28, '#5e3d22');
+    R(c, 40, 56, 16, 28, PAL.build.woodDark);
     R(c, 42, 58, 5, 5, '#f2c531');
-    R(c, 70, 10, 10, 18, '#8d8d96');
-    R(c, 68, 8, 14, 4, '#6f6f78');
+    R(c, 70, 10, 10, 18, PAL.nature.stone);
+    R(c, 68, 8, 14, 4, PAL.nature.stoneDark);
     R(c, 72, 2, 6, 6, '#cfcfd6');
-    R(c, 16, 52, 12, 10, '#bfe3ff');
-    R(c, 66, 52, 12, 10, '#bfe3ff');
+    R(c, 16, 52, 12, 10, PAL.build.window);
+    R(c, 66, 52, 12, 10, PAL.build.window);
   });
   tex(scene, 'b_hut', 64, 60, (c) => {
-    R(c, 6, 26, 52, 32, '#b99a6b');
-    R(c, 6, 26, 52, 5, '#a8895c');
-    c.fillStyle = '#7a4a26';
+    R(c, 6, 26, 52, 32, PAL.build.plaster);
+    R(c, 6, 26, 52, 5, PAL.build.plasterDark);
+    c.fillStyle = PAL.build.roofDark;
     c.beginPath();
     c.moveTo(2, 28);
     c.lineTo(32, 4);
     c.lineTo(62, 28);
     c.closePath();
     c.fill();
-    R(c, 26, 36, 12, 22, '#5e3d22');
-    R(c, 12, 34, 9, 9, '#bfe3ff');
-    R(c, 43, 34, 9, 9, '#bfe3ff');
+    R(c, 26, 36, 12, 22, PAL.build.woodDark);
+    R(c, 12, 34, 9, 9, PAL.build.window);
+    R(c, 43, 34, 9, 9, PAL.build.window);
   });
   tex(scene, 'b_workbench', 48, 40, (c) => {
-    R(c, 4, 20, 40, 8, '#8a5f38');
-    R(c, 6, 28, 6, 10, '#6b4423');
-    R(c, 36, 28, 6, 10, '#6b4423');
+    R(c, 4, 20, 40, 8, PAL.build.plank);
+    R(c, 6, 28, 6, 10, PAL.nature.trunk);
+    R(c, 36, 28, 6, 10, PAL.nature.trunk);
     R(c, 8, 14, 32, 6, '#a8763f');
     R(c, 12, 8, 6, 8, '#9aa2ad');
-    R(c, 30, 6, 4, 10, '#c2c2ca');
-    R(c, 36, 10, 8, 3, '#e08a3c');
+    R(c, 30, 6, 4, 10, PAL.nature.stoneHi);
+    R(c, 36, 10, 8, 3, PAL.nature.ore);
   });
   tex(scene, 'b_storehouse', 64, 52, (c) => {
     R(c, 4, 14, 56, 36, '#9a7648');
     R(c, 4, 14, 56, 5, '#b08a52');
-    R(c, 4, 14, 18, 36, '#8a6840');
+    R(c, 4, 14, 18, 36, PAL.build.wood);
     R(c, 30, 14, 4, 36, '#6b4f2c');
-    R(c, 44, 14, 16, 36, '#8a6840');
+    R(c, 44, 14, 16, 36, PAL.build.wood);
     c.fillStyle = '#6e4a2a';
     c.beginPath();
     c.moveTo(2, 16);
@@ -725,22 +726,22 @@ function drawBuildings(scene) {
     R(c, 28, 32, 8, 6, '#f2c531');
   });
   tex(scene, 'b_plot', 32, 32, (c) => {
-    R(c, 0, 0, 32, 32, '#6b4c2e');
-    for (let y = 3; y < 32; y += 6) R(c, 0, y, 32, 2, '#59401f');
+    R(c, 0, 0, 32, 32, PAL.terrain.soil);
+    for (let y = 3; y < 32; y += 6) R(c, 0, y, 32, 2, PAL.terrain.soilDark);
   });
   // tanaman
   tex(scene, 'crop_0', 32, 32, (c) => {
     R(c, 0, 0, 32, 32, 'rgba(0,0,0,0)');
-    R(c, 14, 22, 4, 10, '#3d8a3a');
-    R(c, 12, 20, 4, 4, '#55a84e');
-    R(c, 16, 20, 4, 4, '#55a84e');
+    R(c, 14, 22, 4, 10, PAL.nature.leafMid);
+    R(c, 12, 20, 4, 4, PAL.nature.leafLight);
+    R(c, 16, 20, 4, 4, PAL.nature.leafLight);
   });
   tex(scene, 'crop_1', 32, 32, (c) => {
     R(c, 0, 0, 32, 32, 'rgba(0,0,0,0)');
     R(c, 13, 14, 3, 18, '#4a9a3f');
     R(c, 17, 16, 3, 16, '#4a9a3f');
-    R(c, 10, 18, 4, 6, '#55a84e');
-    R(c, 19, 12, 4, 6, '#55a84e');
+    R(c, 10, 18, 4, 6, PAL.nature.leafLight);
+    R(c, 19, 12, 4, 6, PAL.nature.leafLight);
   });
   tex(scene, 'crop_2', 32, 32, (c) => {
     R(c, 0, 0, 32, 32, 'rgba(0,0,0,0)');
@@ -844,16 +845,16 @@ function drawDungeon(scene) {
 
   // peti
   tex(scene, 'd_chest', 30, 26, (c) => {
-    R(c, 2, 10, 26, 14, '#8a5f38');
-    R(c, 2, 6, 26, 8, '#a5733f');
+    R(c, 2, 10, 26, 14, PAL.build.plank);
+    R(c, 2, 6, 26, 8, PAL.build.woodLight);
     R(c, 2, 10, 26, 2, '#6b4527');
     R(c, 12, 10, 6, 8, '#e8c84e');
     R(c, 13, 12, 4, 4, '#c9a227');
-    R(c, 2, 22, 26, 2, '#5e3d22');
+    R(c, 2, 22, 26, 2, PAL.build.woodDark);
   });
   tex(scene, 'd_chest_open', 30, 26, (c) => {
-    R(c, 2, 12, 26, 12, '#8a5f38');
-    R(c, 2, 2, 26, 8, '#a5733f');
+    R(c, 2, 12, 26, 12, PAL.build.plank);
+    R(c, 2, 2, 26, 8, PAL.build.woodLight);
     R(c, 6, 12, 18, 8, '#3a2a18');
     R(c, 8, 14, 14, 4, '#e8c84e');
   });
@@ -889,9 +890,9 @@ function drawDungeon(scene) {
   // kandang tawanan
   tex(scene, 'd_cage', 38, 38, (c) => {
     R(c, 2, 2, 34, 34, 'rgba(0,0,0,0)');
-    R(c, 2, 2, 34, 3, '#8a8a92');
-    R(c, 2, 32, 34, 3, '#8a8a92');
-    for (let x = 4; x < 36; x += 6) R(c, x, 4, 2, 29, '#9a9aa2');
+    R(c, 2, 2, 34, 3, PAL.build.stoneMid);
+    R(c, 2, 32, 34, 3, PAL.build.stoneMid);
+    for (let x = 4; x < 36; x += 6) R(c, x, 4, 2, 29, PAL.build.stone);
     R(c, 14, 12, 10, 12, '#3a2c22');
     R(c, 16, 14, 6, 8, '#d9a06e');
   });
@@ -904,9 +905,9 @@ function drawDungeon(scene) {
     c.quadraticCurveTo(10, 2, 17, 10);
     c.quadraticCurveTo(24, 18, 32, 6);
     c.stroke();
-    R(c, 4, 12, 4, 4, '#6b4c2e');
-    R(c, 15, 6, 4, 5, '#6b4c2e');
-    R(c, 26, 6, 4, 4, '#6b4c2e');
+    R(c, 4, 12, 4, 4, PAL.terrain.soil);
+    R(c, 15, 6, 4, 5, PAL.terrain.soil);
+    R(c, 26, 6, 4, 4, PAL.terrain.soil);
   });
   // ayam liar (lucky room)
   tex(scene, 'd_hen', 22, 20, (c) => {
@@ -930,8 +931,8 @@ function drawDungeon(scene) {
     }
     // kepala
     R(c, 48, 26, 20, 20, '#7c5834');
-    R(c, 60, 34, 12, 10, '#8a5f38');
-    R(c, 66, 36, 4, 5, '#9c6f42');
+    R(c, 60, 34, 12, 10, PAL.build.plank);
+    R(c, 66, 36, 4, 5, PAL.build.plank);
     R(c, 60, 29, 3, 3, '#111');
     R(c, 55, 28, 3, 3, '#e04848');
     // taring besar
@@ -951,14 +952,14 @@ function drawDungeon(scene) {
 
 const ICONS = {
   i_wood: (c) => {
-    R(c, 2, 6, 12, 5, '#7a5230');
-    R(c, 3, 5, 4, 7, '#9c6f42');
-    R(c, 4, 6, 2, 4, '#5e3d22');
+    R(c, 2, 6, 12, 5, PAL.build.plankDark);
+    R(c, 3, 5, 4, 7, PAL.build.plank);
+    R(c, 4, 6, 2, 4, PAL.build.woodDark);
   },
   i_stone: (c) => {
-    R(c, 3, 6, 10, 7, '#9a9aa2');
-    R(c, 5, 4, 7, 4, '#b5b5bd');
-    R(c, 4, 10, 9, 3, '#7c7c86');
+    R(c, 3, 6, 10, 7, PAL.build.stone);
+    R(c, 5, 4, 7, 4, PAL.build.stoneLight);
+    R(c, 4, 10, 9, 3, PAL.build.stoneDark);
   },
   i_fiber: (c) => {
     R(c, 4, 3, 2, 10, '#7fbf5a');
@@ -966,13 +967,13 @@ const ICONS = {
     R(c, 11, 5, 2, 8, '#8fd06a');
   },
   i_copperore: (c) => {
-    R(c, 3, 5, 10, 8, '#8d8d96');
-    R(c, 5, 3, 7, 4, '#a5a5ae');
-    R(c, 5, 7, 3, 3, '#e08a3c');
-    R(c, 9, 10, 3, 2, '#e08a3c');
+    R(c, 3, 5, 10, 8, PAL.nature.stone);
+    R(c, 5, 3, 7, 4, PAL.nature.stoneLight);
+    R(c, 5, 7, 3, 3, PAL.nature.ore);
+    R(c, 9, 10, 3, 2, PAL.nature.ore);
   },
   i_ingot: (c) => {
-    R(c, 2, 6, 12, 5, '#e08a3c');
+    R(c, 2, 6, 12, 5, PAL.nature.ore);
     R(c, 2, 6, 12, 2, '#f0a860');
     R(c, 4, 8, 3, 2, '#b56a28');
   },
@@ -1002,30 +1003,30 @@ const ICONS = {
     c.lineTo(5, 15);
     c.closePath();
     c.fill();
-    R(c, 1, 12, 3, 3, '#8a5f38');
+    R(c, 1, 12, 3, 3, PAL.build.plank);
   },
   i_plank: (c) => {
     R(c, 2, 5, 12, 6, '#c9a86a');
     R(c, 2, 5, 12, 2, '#dcbd80');
-    R(c, 6, 5, 1, 6, '#a8895c');
-    R(c, 10, 5, 1, 6, '#a8895c');
+    R(c, 6, 5, 1, 6, PAL.build.plasterDark);
+    R(c, 10, 5, 1, 6, PAL.build.plasterDark);
   },
   i_brick: (c) => {
-    R(c, 2, 4, 12, 9, '#9a9aa2');
-    R(c, 2, 7, 5, 2, '#7c7c86');
-    R(c, 8, 4, 1, 3, '#7c7c86');
-    R(c, 10, 7, 4, 2, '#7c7c86');
-    R(c, 5, 10, 8, 1, '#7c7c86');
+    R(c, 2, 4, 12, 9, PAL.build.stone);
+    R(c, 2, 7, 5, 2, PAL.build.stoneDark);
+    R(c, 8, 4, 1, 3, PAL.build.stoneDark);
+    R(c, 10, 7, 4, 2, PAL.build.stoneDark);
+    R(c, 5, 10, 8, 1, PAL.build.stoneDark);
   },
   i_leather: (c) => {
-    R(c, 3, 4, 10, 9, '#8a5f38');
-    R(c, 5, 6, 6, 5, '#9c6f42');
-    R(c, 3, 4, 10, 2, '#6b4423');
+    R(c, 3, 4, 10, 9, PAL.build.plank);
+    R(c, 5, 6, 6, 5, PAL.build.plank);
+    R(c, 3, 4, 10, 2, PAL.nature.trunk);
   },
   i_hide: (c) => {
-    R(c, 3, 5, 10, 7, '#7a5230');
-    R(c, 5, 3, 3, 3, '#5e3d22');
-    R(c, 9, 9, 3, 3, '#5e3d22');
+    R(c, 3, 5, 10, 7, PAL.build.plankDark);
+    R(c, 5, 3, 3, 3, PAL.build.woodDark);
+    R(c, 9, 9, 3, 3, PAL.build.woodDark);
     R(c, 4, 7, 2, 2, '#a8763f');
     R(c, 10, 6, 2, 2, '#a8763f');
   },
@@ -1059,7 +1060,7 @@ const ICONS = {
     R(c, 4, 6, 4, 4, '#d33b3b');
     R(c, 9, 5, 4, 4, '#e05555');
     R(c, 6, 10, 4, 4, '#c22f2f');
-    R(c, 8, 3, 2, 2, '#3d8a3a');
+    R(c, 8, 3, 2, 2, PAL.nature.leafMid);
   },
   i_wheat: (c) => {
     R(c, 5, 4, 2, 10, '#d8b23a');
@@ -1091,10 +1092,10 @@ const ICONS = {
     R(c, 5, 8, 6, 4, '#b05aa0');
   },
   i_grilled: (c) => {
-    R(c, 3, 6, 10, 5, '#7a4a26');
-    R(c, 4, 5, 8, 2, '#9c6f42');
-    R(c, 5, 8, 2, 2, '#5e3d22');
-    R(c, 9, 8, 2, 2, '#5e3d22');
+    R(c, 3, 6, 10, 5, PAL.build.roofDark);
+    R(c, 4, 5, 8, 2, PAL.build.plank);
+    R(c, 5, 8, 2, 2, PAL.build.woodDark);
+    R(c, 9, 8, 2, 2, PAL.build.woodDark);
   },
   i_potion: (c) => {
     R(c, 6, 2, 4, 3, '#c9c9d1');
@@ -1104,24 +1105,24 @@ const ICONS = {
   i_basket: (c) => {
     R(c, 3, 6, 10, 8, '#b08a52');
     R(c, 3, 6, 10, 2, '#c9a86a');
-    R(c, 6, 4, 4, 3, '#8a6840');
-    R(c, 5, 8, 2, 6, '#8a6840');
-    R(c, 9, 8, 2, 6, '#8a6840');
+    R(c, 6, 4, 4, 3, PAL.build.wood);
+    R(c, 5, 8, 2, 6, PAL.build.wood);
+    R(c, 9, 8, 2, 6, PAL.build.wood);
   },
   i_wsword: (c) => {
     R(c, 7, 1, 3, 9, '#c9c9d1');
-    R(c, 4, 10, 9, 2, '#8a6840');
-    R(c, 7, 12, 3, 3, '#5e3d22');
+    R(c, 4, 10, 9, 2, PAL.build.wood);
+    R(c, 7, 12, 3, 3, PAL.build.woodDark);
     R(c, 8, 2, 1, 7, '#e8e8f0');
   },
   i_csword: (c) => {
     R(c, 7, 1, 3, 9, '#f0a860');
-    R(c, 4, 10, 9, 2, '#8a6840');
-    R(c, 7, 12, 3, 3, '#5e3d22');
+    R(c, 4, 10, 9, 2, PAL.build.wood);
+    R(c, 7, 12, 3, 3, PAL.build.woodDark);
     R(c, 8, 2, 1, 7, '#ffd9a0');
   },
   i_spear: (c) => {
-    R(c, 7, 2, 2, 12, '#8a6840');
+    R(c, 7, 2, 2, 12, PAL.build.wood);
     R(c, 6, 0, 4, 4, '#f0a860');
     R(c, 7, 3, 2, 8, '#c9a86a');
   },
@@ -1132,17 +1133,17 @@ const ICONS = {
     R(c, 6, 7, 4, 6, '#c8c4b8');
   },
   i_vest: (c) => {
-    R(c, 4, 3, 8, 10, '#8a5f38');
-    R(c, 4, 3, 2, 5, '#6b4423');
-    R(c, 10, 3, 2, 5, '#6b4423');
-    R(c, 6, 8, 4, 5, '#9c6f42');
+    R(c, 4, 3, 8, 10, PAL.build.plank);
+    R(c, 4, 3, 2, 5, PAL.nature.trunk);
+    R(c, 10, 3, 2, 5, PAL.nature.trunk);
+    R(c, 6, 8, 4, 5, PAL.build.plank);
   },
   i_charm: (c) => {
     R(c, 7, 1, 2, 4, '#c9a86a');
-    R(c, 5, 6, 3, 3, '#3d8a3a');
-    R(c, 8, 6, 3, 3, '#3d8a3a');
-    R(c, 6, 9, 3, 3, '#55a84e');
-    R(c, 9, 9, 3, 3, '#55a84e');
+    R(c, 5, 6, 3, 3, PAL.nature.leafMid);
+    R(c, 8, 6, 3, 3, PAL.nature.leafMid);
+    R(c, 6, 9, 3, 3, PAL.nature.leafLight);
+    R(c, 9, 9, 3, 3, PAL.nature.leafLight);
   },
   i_mossheart: (c) => {
     R(c, 7, 1, 2, 3, '#c9a86a');
@@ -1153,26 +1154,26 @@ const ICONS = {
     R(c, 6, 7, 2, 2, '#8ce87f');
   },
   i_axe: (c) => {
-    R(c, 7, 3, 2, 11, '#8a6840');
+    R(c, 7, 3, 2, 11, PAL.build.wood);
     R(c, 4, 2, 8, 5, '#9aa2ad');
-    R(c, 4, 2, 3, 3, '#c2c2ca');
+    R(c, 4, 2, 3, 3, PAL.nature.stoneHi);
   },
   i_pick: (c) => {
-    R(c, 7, 4, 2, 10, '#8a6840');
+    R(c, 7, 4, 2, 10, PAL.build.wood);
     R(c, 3, 2, 10, 3, '#9aa2ad');
     R(c, 3, 2, 3, 5, '#9aa2ad');
     R(c, 10, 2, 3, 5, '#9aa2ad');
   },
   i_caxe: (c) => {
-    R(c, 7, 3, 2, 11, '#8a6840');
-    R(c, 4, 2, 8, 5, '#e08a3c');
+    R(c, 7, 3, 2, 11, PAL.build.wood);
+    R(c, 4, 2, 8, 5, PAL.nature.ore);
     R(c, 4, 2, 3, 3, '#f0a860');
   },
   i_cpick: (c) => {
-    R(c, 7, 4, 2, 10, '#8a6840');
-    R(c, 3, 2, 10, 3, '#e08a3c');
-    R(c, 3, 2, 3, 5, '#e08a3c');
-    R(c, 10, 2, 3, 5, '#e08a3c');
+    R(c, 7, 4, 2, 10, PAL.build.wood);
+    R(c, 3, 2, 10, 3, PAL.nature.ore);
+    R(c, 3, 2, 3, 5, PAL.nature.ore);
+    R(c, 10, 2, 3, 5, PAL.nature.ore);
   },
   i_coin: (c) => {
     R(c, 3, 3, 10, 10, '#f2c531');
@@ -1199,7 +1200,7 @@ const ICONS = {
   i_ashwood: (c) => {
     R(c, 2, 6, 12, 5, '#3b332c');
     R(c, 3, 5, 4, 7, '#4a4038');
-    R(c, 8, 8, 4, 2, '#6b6257');
+    R(c, 8, 8, 4, 2, PAL.terrain.ash);
   },
   i_ashore: (c) => {
     R(c, 3, 5, 10, 8, '#3d3a42');
@@ -1291,18 +1292,18 @@ function drawFx(scene) {
   // pedang di tangan
   tex(scene, 'hand_sword', 20, 20, (c) => {
     R(c, 9, 2, 3, 12, '#c9c9d1');
-    R(c, 6, 13, 9, 2, '#8a6840');
-    R(c, 9, 15, 3, 4, '#5e3d22');
+    R(c, 6, 13, 9, 2, PAL.build.wood);
+    R(c, 9, 15, 3, 4, PAL.build.woodDark);
     R(c, 10, 3, 1, 10, '#f0f0f8');
   });
   tex(scene, 'hand_sword_copper', 20, 20, (c) => {
     R(c, 9, 2, 3, 12, '#f0a860');
-    R(c, 6, 13, 9, 2, '#8a6840');
-    R(c, 9, 15, 3, 4, '#5e3d22');
+    R(c, 6, 13, 9, 2, PAL.build.wood);
+    R(c, 9, 15, 3, 4, PAL.build.woodDark);
     R(c, 10, 3, 1, 10, '#ffd9a0');
   });
   tex(scene, 'hand_spear', 20, 20, (c) => {
-    R(c, 9, 1, 2, 15, '#8a6840');
+    R(c, 9, 1, 2, 15, PAL.build.wood);
     R(c, 8, 0, 4, 4, '#f0a860');
   });
   // potret wajah villager (48x48)
@@ -1401,7 +1402,7 @@ function drawFx(scene) {
     c.beginPath();
     c.arc(300, 500, 12, 0, 7);
     c.fill();
-    c.fillStyle = '#7a5230';
+    c.fillStyle = PAL.build.plankDark;
     c.fillRect(600, 495, 24, 12);
     c.fillRect(620, 490, 8, 8);
   });

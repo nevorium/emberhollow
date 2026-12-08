@@ -5,7 +5,9 @@
 > Target: ganti jadi file PNG asli (`assets/*.png`), tetap pixel-art, ukuran **persis** sama,
 > supaya logika game tidak perlu diubah.
 
-- Total aset: **129** (10 tile dunia · 5 tile dungeon · 14 prop alam · 9 bangunan · 11 karakter · 3 senjata-tangan · 7 musuh · 8 prop dungeon · 49 ikon item · 9 portrait · 4 FX)
+- Total aset logis: **129** (10 tile dunia · 5 tile dungeon · 14 prop alam · 9 bangunan · 11 karakter · 3 senjata-tangan · 7 musuh · 8 prop dungeon · 49 ikon item · 9 portrait · 4 FX)
+- Total **file PNG**: **116** — 15 tile digabung jadi 2 strip (`tiles.png` 352×32 dan `tiles-dungeon.png` 192×32).
+- Sumber kebenaran ukuran & path: **`src/gfx/manifest.js`**. Setelah PNG ditaruh di `assets/`, jalankan `npm run assets:scan`.
 - Semua prompt ditulis **bahasa Inggris** (model gambar jauh lebih patuh), instruksi tetap bahasa Indonesia.
 - Gambar dikirim balik → aku yang **cut, trim, downscale, rename, pasang, tes**.
 

@@ -4,6 +4,7 @@
 // ============================================================
 import Phaser from 'phaser';
 import { makeTextures } from '../gfx.js';
+import { preloadAssets } from '../gfx/loader.js';
 import { sfx } from '../sfx.js';
 import { GameState, saveGame, loadSave, applyStarterKit } from '../state.js';
 import {
@@ -32,6 +33,7 @@ import {
   DATE_MIN_RANK,
   PARTNER_RANK,
 } from '../data.js';
+import { entityDepth, worldDepth } from '../gfx/depth.js';
 import { Companion } from '../companion.js';
 import { COMPANION, canInvite, makeExpedition, expeditionCounts, companionStats } from '../party.js';
 import { buildWorld, restoreBuildings, placeBuildingSprite, updateCropSprite, canPlace } from '../world.js';
@@ -71,6 +73,11 @@ export default class GameScene extends Phaser.Scene {
 
   init(data) {
     this.mode = (data && data.mode) || 'new';
+  }
+
+  preload() {
+    // PNG di assets/ (kalau ada) — key yang belum ada tetap prosedural
+    preloadAssets(this);
   }
 
   create() {
@@ -157,6 +164,13 @@ export default class GameScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
     this.cameras.main.roundPixels = true;
     this.dark = this.add.image(0, 0, 'dark').setScrollFactor(0).setDepth(90).setDisplaySize(1700, 1000);
+    // suasana per fase (fajar/siang/senja/malam) — tint layar penuh, tidak menutupi gameplay
+    this.phaseTint = this.add
+      .rectangle(0, 0, 960, 540, 0xffffff, 0)
+      .setOrigin(0)
+      .setScrollFactor(0)
+      .setDepth(91)
+      .setBlendMode(Phaser.BlendModes.MULTIPLY);
 
     // ---------- state runtime ----------
     this._canPlacePub = (type, tx, ty) => canPlace(this, type, tx, ty); // untuk test/debug
@@ -311,6 +325,7 @@ export default class GameScene extends Phaser.Scene {
       // darkness follows player (screen coords)
       this.dark.setPosition(this.player.x - cam.scrollX, this.player.y - cam.scrollY);
       this.dark.setAlpha(ph.dark);
+      this.phaseTint.setFillStyle(ph.tint ?? 0xffffff, ph.tintA ?? 0);
 
       // ---------- region (M6): label + efek tanah ----------
       const rid = regionIdAtPixel(this.player.x);
@@ -514,8 +529,8 @@ export default class GameScene extends Phaser.Scene {
   _spawnPeddler() {
     const px = this.hearth.x + 150,
       py = this.hearth.y + 26;
-    this.peddler = this.add.image(px, py, 'npc_peddler').setDepth(7);
-    this.peddlerCart = this.add.image(px + 46, py + 4, 'b_cart').setDepth(6);
+    this.peddler = this.add.image(px, py, 'npc_peddler').setDepth(entityDepth(py + 17));
+    this.peddlerCart = this.add.image(px + 46, py + 4, 'b_cart').setDepth(worldDepth(py + 4 + 17));
     this.peddlerName = this.add
       .text(px, py - 26, PEDDLER.name, {
         fontFamily: 'monospace',
@@ -819,7 +834,7 @@ export default class GameScene extends Phaser.Scene {
       const fen = tree.getData('fen');
       tree.destroy();
       st.destroyed.push(tree.getData('id'));
-      this.add.image(tree.x, tree.y + 8, 'stump').setDepth(2);
+      this.add.image(tree.x, tree.y + 8, 'stump').setDepth(worldDepth(tree.y + 14));
       if (fen) {
         this._dropItem(tree.x, tree.y - 10, 'ash_wood', 2 + (Math.random() < 0.4 ? 1 : 0));
         if (Math.random() < 0.35) this._dropItem(tree.x + 10, tree.y, 'fen_reed', 1);
@@ -1746,7 +1761,7 @@ export default class GameScene extends Phaser.Scene {
             if (hp <= 0) {
               best.destroy();
               st.destroyed.push(best.getData('id'));
-              this.add.image(best.x, best.y + 8, 'stump').setDepth(2);
+              this.add.image(best.x, best.y + 8, 'stump').setDepth(worldDepth(best.y + 14));
               st.addItem('wood', 1);
               this.floatText(v.x, v.y - 40, '+1 Wood', '#c9a86a');
             }
@@ -1938,6 +1953,21 @@ export default class GameScene extends Phaser.Scene {
   // ==========================================================
   // DUNGEON: Rootmaw Burrow (M4)
   // ==========================================================
+  // dunia desa disembunyikan saat di dungeon (prop sekarang punya depth sendiri)
+  _setVillageVisible(vis) {
+    for (const g of [this.trees, this.rocks, this.bushes, this.solids]) if (g) g.setVisible(vis);
+    if (this.groundLayer) this.groundLayer.setVisible(vis);
+    for (const p of this.plots || []) p.setVisible(vis);
+    for (const m of this.fenMist || []) m.setVisible(vis);
+    if (this.fenTint) this.fenTint.setVisible(vis);
+    if (this.peddler) {
+      const on = vis && this.peddlerOpen;
+      this.peddler.setVisible(on);
+      this.peddlerCart.setVisible(on);
+      this.peddlerName.setVisible(on);
+    }
+  }
+
   enterDungeon(floor = 1) {
     if (this.inDungeon) return;
     if (this.raidActive) {
@@ -1958,6 +1988,7 @@ export default class GameScene extends Phaser.Scene {
       e.destroy();
     });
     buildFloor(this, floor);
+    this._setVillageVisible(false);
     if (this.companion) this.companion.warpToPlayer();
     this.tutorialNotify('dungeon_entered');
     this.ui.refreshAll();
@@ -2003,6 +2034,8 @@ export default class GameScene extends Phaser.Scene {
     this.state.player.x = back.x;
     this.state.player.y = back.y;
     this.dark.setAlpha(this.state.phase().dark);
+    this._setVillageVisible(true);
+    if (this.peddler) this._setPeddlerOpen(this.peddlerOpen === true);
     const away = this._awayProduction(awayMs);
     this.ui.toast(
       `${reason ? reason.toUpperCase() + ' — ' : ''}kembali ke desa.${away ? ' ' + away : ''}`,

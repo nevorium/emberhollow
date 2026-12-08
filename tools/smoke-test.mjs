@@ -495,13 +495,20 @@ const place = async (btype) => {
   );
   await page.mouse.move(scr.x, scr.y);
   await page.waitForTimeout(350);
-  // taruh langsung di koordinat world (klik mouse bisa meleset kalau kamera masih lerp)
-  await S(
-    ([tx, ty]) => {
+  // taruh langsung di koordinat world: ghost digeser ke tile target dulu biar
+  // tidak tergantung posisi kamera (dulu flaky kalau kamera masih lerp)
+  await page.evaluate(
+    (c) => {
       const sc = window.__game.scene.getScene('game');
-      sc._tryPlace({ x: (tx + 0.5) * 32, y: (ty + 0.5) * 32 });
+      const pl = sc.placement;
+      if (pl) {
+        pl.tx = c.tx;
+        pl.ty = c.ty;
+        pl.ok = sc._canPlacePub(pl.type, c.tx, c.ty);
+      }
+      sc._tryPlace({ x: (c.tx + 0.5) * 32, y: (c.ty + 0.5) * 32 });
     },
-    [spot.tx, spot.ty]
+    { tx: spot.tx, ty: spot.ty }
   );
   await page.waitForTimeout(450);
   return await S((bt) => {
@@ -1579,6 +1586,90 @@ check(
   JSON.stringify(compLeave)
 );
 
+// ============================================================
+// 11f) OVERHAUL M0/M1 — manifest aset, palet, depth sort, banner
+// ============================================================
+const gfxPure = await page.evaluate(async () => {
+  const man = await import('/src/gfx/manifest.js');
+  const pal = await import('/src/gfx/palette.js');
+  const dep = await import('/src/gfx/depth.js');
+  const loader = await import('/src/gfx/loader.js');
+  const keys = Object.keys(man.ASSET_MANIFEST);
+  return {
+    count: man.ASSET_COUNT,
+    unique: new Set(keys).size === keys.length,
+    sizes: keys.every((k) => man.ASSET_MANIFEST[k].w > 0 && man.ASSET_MANIFEST[k].h > 0),
+    hasTiles: !!man.ASSET_MANIFEST.tiles && man.ASSET_MANIFEST.tiles.w === 352,
+    hasIcons: keys.filter((k) => k.startsWith('i_')).length,
+    summary: loader.assetSummary(),
+    grass: pal.TERRAIN.grass,
+    outline: pal.SEMANTIC.outline,
+    // depth: makin bawah (y besar) makin depan
+    d1: dep.entityDepth(100),
+    d2: dep.entityDepth(900),
+    entityOverProp: dep.entityDepth(900) > dep.worldDepth(900),
+    propUnder: dep.worldDepth(0) > dep.DEPTH.ground,
+  };
+});
+check(
+  'manifest aset lengkap & unik (116 file)',
+  gfxPure.count === 116 && gfxPure.unique === true && gfxPure.sizes === true && gfxPure.hasTiles === true,
+  JSON.stringify({ count: gfxPure.count, unique: gfxPure.unique, sizes: gfxPure.sizes, hasTiles: gfxPure.hasTiles })
+);
+check('manifest memuat 49 ikon item', gfxPure.hasIcons === 49, String(gfxPure.hasIcons));
+check(
+  'tanpa PNG: semua masih prosedural (fallback)',
+  gfxPure.summary.total === 116 && gfxPure.summary.loaded === 0 && gfxPure.summary.procedural === 116,
+  JSON.stringify(gfxPure.summary)
+);
+check(
+  'palet terpusat dipakai renderer',
+  gfxPure.grass === '#6BA455' && gfxPure.outline === '#2A1F18',
+  `${gfxPure.grass} / ${gfxPure.outline}`
+);
+check(
+  'depth sort: kaki menentukan urutan gambar',
+  gfxPure.d2 > gfxPure.d1 && gfxPure.entityOverProp === true && gfxPure.propUnder === true,
+  JSON.stringify({ d1: gfxPure.d1, d2: gfxPure.d2 })
+);
+
+// depth nyata di scene: prop & karakter memakai band yang sama
+const depthScene = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const p = sc.player;
+  const tree = sc.trees.getChildren()[0];
+  const vil = sc.villagerEnts[0];
+  return {
+    playerDepth: p.depth,
+    treeDepth: tree ? tree.depth : -1,
+    villagerDepth: vil ? vil.depth : -1,
+    peddlerDepth: sc.peddler ? sc.peddler.depth : -1,
+    peddlerNameDepth: sc.peddlerName ? sc.peddlerName.depth : -1,
+    bandOk: p.depth > 4 && p.depth < 6 && tree.depth > 4 && tree.depth < 6,
+  };
+});
+check(
+  'prop & karakter satu band depth (bisa saling menutupi)',
+  depthScene.bandOk === true && depthScene.peddlerDepth > 4 && depthScene.peddlerNameDepth >= 8,
+  JSON.stringify(depthScene)
+);
+
+// bug: banner tutorial tidak boleh muncul saat panel terbuka
+const tutBanner = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  sc.ui.openInventory();
+  const inside = sc.ui.tutCont.visible;
+  sc.ui.closePanel('inv');
+  const outside = sc.ui.tutCont.visible;
+  return { inside, outside, active: sc.ui.tutActive };
+});
+check(
+  'banner tutorial disembunyikan saat panel terbuka',
+  tutBanner.inside === false && tutBanner.outside === true,
+  JSON.stringify(tutBanner)
+);
+
+// asset:check lolos (belum ada PNG, jadi 0/116)
 // 12) save & load
 const saveOk = await S(() => {
   const raw = localStorage.getItem('emberhollow_save_v1');

@@ -59,6 +59,7 @@ npm run smoke    # uji otomatis end-to-end (butuh Chromium; dev server harus hid
 | **Ekspedisi harian** (M9): target buruan per hari (deterministik), hadiah gold + XP + Bond                                | ✅     |
 | Panel **Hubungan** (`R`): rank, XP ke rank berikutnya, kerja, status tiap villager + hadiah kecil partner tiap fajar      | ✅     |
 | Save/load localStorage (`emberhollow_save_v1`), autosave 30 detik                                                         | ✅     |
+| **Overhaul visual** (M0–M1): palet terpusat, manifest aset + loader ber-fallback, depth sort kaki, tint fase              | ✅     |
 
 GDD lengkap (5 region, merchant, dungeon rank tinggi) belum semua masuk slice ini — struktur datanya sudah
 disiapkan untuk ekspansi M10+. Milestone **M4** (dungeon + boss + artifact), **M6** (region kedua: Ashen Fen),
@@ -190,6 +191,32 @@ Angka & fungsi murni ada di `src/party.js` (`COMPANION`, `companionStats`, `make
 ![ekspedisi](shots/22-expedition.png)
 ![companion di dungeon](shots/23-companion-dungeon.png)
 
+## Overhaul Visual (M0–M1)
+
+Visual sekarang punya fondasi yang siap diisi aset PNG tanpa mengubah gameplay:
+
+- **Palet terpusat** — `src/gfx/palette.js` (forest/leaf/meadow/wood/stone/cream + warna
+  semantik). 183 warna di `src/gfx.js` sudah mengambil dari palet ini, jadi ganti suasana
+  cukup di satu tempat.
+- **Manifest aset** — `src/gfx/manifest.js` mendaftar **116 file** (key, path, ukuran final).
+  Key identik dengan tekstur prosedural, jadi save & kode lama tidak pernah rusak.
+- **Loader ber-fallback** — `src/gfx/loader.js`: PNG di `assets/` dipakai kalau ada,
+  kalau belum tetap digambar prosedural. Satu file rusak tidak mematikan game.
+- **Validator** — `npm run assets:scan` memeriksa ukuran & alpha PNG, menolak file
+  salah ukuran, lalu menulis `src/gfx/assets-available.js`. `npm run assets:check` untuk CI.
+- **Pixel-perfect** — `antialias: false`, `roundPixels: true`, tanpa mengubah collider.
+- **Depth sort kaki** — pohon/batu/bangunan diurutkan dari titik kaki, jadi karakter bisa
+  lewat di belakang/depan objek; dungeon menyembunyikan dunia desa.
+- **Suasana fase** — overlay warna per fase (fajar biru lembut, senja jingga, malam biru tua)
+  tanpa mengorbankan keterbacaan.
+
+Detail rencana & status: `docs/overhaul.md`. Daftar 129 aset + prompt produksi:
+`list-asset-rework.md`.
+
+![hari](shots/24-day-palette.png)
+![malam](shots/25-night-palette.png)
+![dungeon](shots/27-dungeon-palette.png)
+
 ## Kontrol
 
 | Tombol         | Aksi                                                                                                                                    |
@@ -214,6 +241,10 @@ Angka & fungsi murni ada di `src/party.js` (`COMPANION`, `companionStats`, `make
 src/
   main.js            Phaser.Game config (960×540, pixelArt, Arcade)
   data.js            Konstanta & konten: ITEMS, RECIPES, BUILDINGS, ENEMIES, REGIONS, TUTORIAL, dialog (ID)
+  gfx/palette.js     Palet warna resmi + warna semantik
+  gfx/manifest.js    Daftar 116 aset PNG (key, path, ukuran final)
+  gfx/loader.js      Preload PNG + fallback ke tekstur prosedural
+  gfx/depth.js       Band depth (ground/world/entity/fx/UI)
   gfx.js             Semua tekstur digambar prosedural (canvas) — tanpa file aset
   sfx.js             SFX WebAudio (oscillator), unlock pada input pertama
   state.js           GameState: inv/hotbar/storage/equipment/gold/buffs/waktu/buildings/villagers + save

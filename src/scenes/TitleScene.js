@@ -3,6 +3,7 @@
 // ============================================================
 import Phaser from 'phaser';
 import { makeTextures } from '../gfx.js';
+import { preloadAssets } from '../gfx/loader.js';
 import { sfx } from '../sfx.js';
 import { hasSave, clearSave } from '../state.js';
 import { HELP_TEXT } from '../data.js';
@@ -10,6 +11,10 @@ import { HELP_TEXT } from '../data.js';
 export default class TitleScene extends Phaser.Scene {
   constructor() {
     super('title');
+  }
+
+  preload() {
+    preloadAssets(this);
   }
 
   create() {

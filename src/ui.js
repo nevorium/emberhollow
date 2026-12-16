@@ -28,6 +28,7 @@ import { bondRank, bondRankName, BOND_THRESHOLDS } from './entities.js';
 import { COMPANION, canInvite, expeditionLine } from './party.js';
 import { sellPrice } from './trade.js';
 import { sfx } from './sfx.js';
+import { settingLabel, cycleSetting } from './feel.js';
 import { xpNeeded } from './state.js';
 
 const C = {
@@ -1533,19 +1534,38 @@ export class UI {
     }
     this.closeAllPanels();
     const s = this.scene;
-    const w = 320,
-      h = 260;
+    const w = 340,
+      h = 380;
     const cont = this._panel('pause', w, h, '⏸ PAUSE');
     const mk = (label, cb, y) => cont.add(this._button(0, y, 220, 30, label, cb));
-    mk('▶ Lanjutkan', () => this.closePanel('pause'), -70);
-    mk('Simpan & Menu', () => this.scene.saveAndQuit(), -30);
-    mk('Bantuan', () => this.openHelp(), 10);
+    mk('▶ Lanjutkan', () => this.closePanel('pause'), -128);
+    mk('Simpan & Menu', () => this.scene.saveAndQuit(), -92);
+    mk('Bantuan', () => this.openHelp(), -56);
+    // aksesibilitas game feel (skill game-feel): getar, kilat, gerak minim
+    const feel = this.scene.feelSet;
+    for (const [key, dy] of [
+      ['shake', -14],
+      ['flash', 22],
+      ['reduceMotion', 58],
+    ]) {
+      mk(
+        settingLabel(feel, key),
+        () => {
+          this.scene.feelSet = cycleSetting(this.scene.feelSet, key);
+          if (this.state.flags) this.state.flags.feel = { ...this.scene.feelSet };
+          if (key === 'shake' && !this.scene.feelSet.shake) this.scene.feel.trauma = 0;
+          this.closePanel('pause');
+          this.openPause();
+        },
+        dy
+      );
+    }
     mk(
       'Hapus Save (menu baru)',
       () => {
         if (confirm('Hapus save dan kembali ke menu?')) this.scene.resetToMenu();
       },
-      50
+      98
     );
     sfx.play('ui');
   }

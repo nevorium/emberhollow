@@ -34,6 +34,7 @@ import {
   PARTNER_RANK,
 } from '../data.js';
 import { entityDepth, worldDepth } from '../gfx/depth.js';
+import { effectFor, decayTrauma, shakeOffset, normalizeSettings, FEEL_DEFAULTS } from '../feel.js';
 import { Companion } from '../companion.js';
 import { COMPANION, canInvite, makeExpedition, expeditionCounts, companionStats } from '../party.js';
 import { buildWorld, restoreBuildings, placeBuildingSprite, updateCropSprite, canPlace } from '../world.js';
@@ -161,8 +162,36 @@ export default class GameScene extends Phaser.Scene {
 
     // ---------- kamera & malam ----------
     this.cameras.main.setBounds(0, 0, this.mapW, this.mapH);
-    this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
+    this.cameras.main.startFollow(this.player, true, 0.16, 0.16);
     this.cameras.main.roundPixels = true;
+    // deadzone: player bebas bergerak sedikit sebelum kamera ikut (skill camera-systems)
+    this.cameras.main.setDeadzone(140, 90);
+
+    // ---------- game feel (trauma shake, hit-stop, partikel, flash) ----------
+    this.feel = { trauma: 0, hitStopUntil: 0 };
+    this._shadows = new Map();
+    this.feelSet = normalizeSettings(this.state.flags && this.state.flags.feel);
+    this.emitDust = this.add
+      .particles(0, 0, 'p_dust', {
+        lifespan: { min: 320, max: 560 },
+        speed: { min: 26, max: 96 },
+        scale: { start: 1.2, end: 0.1 },
+        alpha: { start: 0.95, end: 0 },
+        gravityY: -22,
+        rotate: { min: -90, max: 90 },
+        emitting: false,
+      })
+      .setDepth(7.5);
+    this.emitSpark = this.add
+      .particles(0, 0, 'p_spark', {
+        lifespan: { min: 200, max: 380 },
+        speed: { min: 90, max: 240 },
+        scale: { start: 1.3, end: 0 },
+        alpha: { start: 1, end: 0 },
+        blendMode: 'ADD',
+        emitting: false,
+      })
+      .setDepth(7.6);
     this.dark = this.add.image(0, 0, 'dark').setScrollFactor(0).setDepth(90).setDisplaySize(1700, 1000);
     // suasana per fase (fajar/siang/senja/malam) — tint layar penuh, tidak menutupi gameplay
     this.phaseTint = this.add
@@ -276,12 +305,19 @@ export default class GameScene extends Phaser.Scene {
 
   // ==========================================================
   update(time, delta) {
-    if (this.dead) return;
-    const st = this.state;
     const dt = delta / 1000;
+    // kamera tetap hidup saat hit-stop / mati, supaya getarnya tidak ikut membeku
+    this._updateFeelCamera(time, dt);
+    if (this.dead) return;
+    // hit-stop: gameplay dibekukan beberapa ms, efek tetap jalan
+    if (time < this.feel.hitStopUntil) return;
+    const st = this.state;
 
     this.player.update(time, delta);
-    if (this.player.keys.SHIFT.isDown) this.player.tryDash(time);
+    if (this.player.keys.SHIFT.isDown && this.player.tryDash(time)) {
+      this.emitDust.emitParticleAt(this.player.x, this.player.y + 10, 7);
+      this.squash(this.player, 0.92);
+    }
 
     // musuh
     this.enemies.getChildren().forEach((e) => e.update(time, delta));
@@ -289,6 +325,8 @@ export default class GameScene extends Phaser.Scene {
     this.villagerEnts.forEach((v) => v.update(time, delta));
     // teman seperjalanan (M9)
     if (this.companion) this.companion.update(time, delta);
+    // bayangan kontak (grounding) — digambar tepat di bawah kaki
+    this._syncShadows();
     // drops magnet
     this._updateDrops(delta);
     // bush regrow
@@ -472,6 +510,9 @@ export default class GameScene extends Phaser.Scene {
     });
     this.swingFx.setAlpha(0.9);
     this.swingFx.setScale(1);
+    // juice: debu di kaki + badan merenggang searah ayunan
+    this.squash(this.player, 1.12);
+    this.emitDust.emitParticleAt(this.player.x - Math.cos(angle) * 8, this.player.y + 10, 3);
     this.time.delayedCall(60, () => {
       let hitAny = false;
       this.enemies.getChildren().forEach((e) => {
@@ -490,6 +531,9 @@ export default class GameScene extends Phaser.Scene {
           e.hit(dmg, this.player.x, this.player.y, crit);
           this.floatText(e.x, e.y - 18, (crit ? 'CRIT ' : '') + `-${dmg}`, crit ? '#ffd968' : '#fff');
           sfx.play(crit ? 'crit' : 'hit');
+          this.feedback(crit ? 'medium' : 'small', e.x, e.y - 8);
+          // hit-stop cuma di pukulan crit biar serangan biasa tetap responsif
+          if (crit) this.feel.hitStopUntil = Math.max(this.feel.hitStopUntil, this.time.now + 45);
         }
       });
       if (!hitAny) sfx.play('dash');
@@ -507,6 +551,82 @@ export default class GameScene extends Phaser.Scene {
     this._damagePlayer(dmg, e.x, e.y);
   }
 
+  // ==========================================================
+  // BAYANGAN KONTAK — elips lembut di kaki, ikut kedalaman sprite
+  // ==========================================================
+  _syncShadows() {
+    const list = [this.player, this.companion];
+    if (this.peddler && this.peddler.visible) list.push(this.peddler);
+    if (this.villagerEnts) list.push(...this.villagerEnts);
+    if (this.enemies) list.push(...this.enemies.getChildren());
+    const live = new Set();
+    for (const e of list) {
+      if (!e || !e.active) continue;
+      live.add(e);
+      let sh = this._shadows.get(e);
+      if (!sh) {
+        const wide = e.def && e.def.boss ? 40 : 17;
+        sh = this.add.ellipse(e.x, e.y, wide, 5, 0x181008, 0.19);
+        this._shadows.set(e, sh);
+      }
+      const feet = e.y + (e.displayHeight || 26) / 2 - 2;
+      sh.setPosition(e.x, feet + 1);
+      sh.setDepth(entityDepth(feet) - 0.0006);
+      sh.setScale(e.displayWidth && e.displayWidth > 26 ? 1.5 : 1, 1);
+    }
+    for (const [e, sh] of this._shadows) {
+      if (!live.has(e) || !e.active) {
+        sh.destroy();
+        this._shadows.delete(e);
+      }
+    }
+  }
+
+  // ==========================================================
+  // GAME FEEL — trauma shake, hit-stop, partikel, squash
+  // ==========================================================
+  feedback(tier, x, y, opts = {}) {
+    const fx = effectFor(tier, this.feelSet);
+    this.feel.trauma = Math.min(1, this.feel.trauma + fx.trauma);
+    if (fx.hitStop > 0) this.feel.hitStopUntil = Math.max(this.feel.hitStopUntil, this.time.now + fx.hitStop);
+    if (fx.particles > 0 && this.emitDust) {
+      this.emitDust.emitParticleAt(x, y, fx.particles);
+      if (tier !== 'small') this.emitSpark.emitParticleAt(x, y - 4, Math.ceil(fx.particles / 2));
+    }
+    if (fx.flash > 0) {
+      this.cameras.main.flash(70, 255, 236, 200, null, undefined, 0, false);
+    }
+    // catatan: sengaja TIDAK memakai zoom punch — kamera zoom menggeser
+    // pemetaan pointer & bikin pixel art ikut menskala (blur).
+    if (opts.squash) this.squash(opts.squash, tier === 'large' ? 1.16 : 1.08);
+  }
+
+  // squash & stretch singkat; dipakai saat menyerang / kena hit
+  squash(target, amount = 1.1) {
+    if (!target || !target.active) return;
+    target.setScale(amount, 2 - amount);
+    this.tweens.add({
+      targets: target,
+      scaleX: 1,
+      scaleY: 1,
+      duration: 140,
+      ease: 'Quad.easeOut',
+    });
+  }
+
+  _updateFeelCamera(time, dt) {
+    if (!this.player || !this.cameras || !this.cameras.main) return;
+    const cam = this.cameras.main;
+    // trauma meluruh terhadap waktu nyata, lalu getar diterapkan sebagai
+    // follow-offset (tidak menyentuh scrollX manual, jadi pemetaan pointer aman)
+    this.feel.trauma = decayTrauma(this.feel.trauma, Math.min(dt, 0.05));
+    const sh = shakeOffset(this.feel.trauma, time);
+    cam.setFollowOffset(sh.x, sh.y);
+    cam.setRotation(sh.rot);
+    // look-ahead sengaja tidak dipakai: follow-offset konstan membuat kamera
+    // "merayap" saat player berhenti dan menggeser presisi pointer.
+  }
+
   _damagePlayer(dmg, fromX, fromY) {
     const st = this.state;
     st.player.hp -= dmg;
@@ -519,7 +639,7 @@ export default class GameScene extends Phaser.Scene {
       if (!this.dead) this.player.setVelocity(0, 0);
     });
     this.floatText(this.player.x, this.player.y - 24, `-${dmg}`, '#e06a6a');
-    this.cameras.main.shake(120, 0.004);
+    this.feedback('medium', this.player.x, this.player.y - 18);
     if (st.player.hp <= 0) this._die();
   }
 
@@ -2131,7 +2251,7 @@ export default class GameScene extends Phaser.Scene {
   onBossPhase(e, phase) {
     if (phase !== 2) return;
     this.ui.toast('TUSKARN MARAH! Fase 2: memanggil Tuskboar & menebar akar.', '#ff8080', 4500);
-    this.cameras.main.shake(420, 0.008);
+    this.feedback('large', e.x, e.y);
     sfx.play('bell');
     const rm = e.roomRef;
     for (let i = 0; i < 2; i++) {
@@ -2163,7 +2283,7 @@ export default class GameScene extends Phaser.Scene {
       duration: 340,
       onComplete: () => ring.destroy(),
     });
-    this.cameras.main.shake(160, 0.005);
+    this.feedback('medium', e.x, e.y);
     sfx.play('chop');
     if (d < 108) this._damagePlayer(Math.round(e.atk * 1.1), e.x, e.y);
   }
@@ -2176,7 +2296,7 @@ export default class GameScene extends Phaser.Scene {
     this.boss = null;
     this.tutorialNotify('tuskarn_slain');
     sfx.play('level');
-    this.cameras.main.shake(500, 0.01);
+    this.feedback('large', e.x, e.y);
     const rm = e.roomRef;
     if (rm) {
       const px = (rm.cx + 0.5) * TILE;

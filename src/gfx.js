@@ -1280,6 +1280,23 @@ function drawFx(scene) {
     c.arc(32, 32, 20, -1.0, 1.0);
     c.stroke();
   });
+  // partikel game-feel (dust & spark) — kecil, tanpa tepi keras
+  tex(scene, 'p_dust', 12, 12, (c) => {
+    const g = c.createRadialGradient(6, 6, 1, 6, 6, 6);
+    g.addColorStop(0, 'rgba(255,250,232,1)');
+    g.addColorStop(0.45, 'rgba(236,222,190,0.85)');
+    g.addColorStop(1, 'rgba(210,192,158,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 12, 12);
+  });
+  tex(scene, 'p_spark', 8, 8, (c) => {
+    const g = c.createRadialGradient(4, 4, 0.5, 4, 4, 4);
+    g.addColorStop(0, 'rgba(255,246,214,0.95)');
+    g.addColorStop(0.5, 'rgba(255,205,110,0.6)');
+    g.addColorStop(1, 'rgba(255,180,80,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 8, 8);
+  });
   tex(scene, 'dark', 512, 512, (c) => {
     const g = c.createRadialGradient(256, 256, 40, 256, 256, 256);
     g.addColorStop(0, 'rgba(4,6,22,0)');

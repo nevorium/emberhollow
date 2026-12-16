@@ -191,7 +191,7 @@ Angka & fungsi murni ada di `src/party.js` (`COMPANION`, `companionStats`, `make
 ![ekspedisi](shots/22-expedition.png)
 ![companion di dungeon](shots/23-companion-dungeon.png)
 
-## Overhaul Visual (M0–M1)
+## Overhaul Visual (M0–M2, M4a)
 
 Visual sekarang punya fondasi yang siap diisi aset PNG tanpa mengubah gameplay:
 
@@ -209,10 +209,15 @@ Visual sekarang punya fondasi yang siap diisi aset PNG tanpa mengubah gameplay:
   lewat di belakang/depan objek; dungeon menyembunyikan dunia desa.
 - **Suasana fase** — overlay warna per fase (fajar biru lembut, senja jingga, malam biru tua)
   tanpa mengorbankan keterbacaan.
+- **Game feel** — `src/feel.js`: trauma shake, hit-stop 50/110 ms, squash & stretch,
+  debu + percikan saat memukul/dash, bayangan kontak di kaki, dan kamera dengan deadzone.
+- **Aksesibilitas** — menu pause punya toggle **Getar Layar / Efek Kilat / Gerak Minim**
+  yang ikut tersimpan di save.
 
 Detail rencana & status: `docs/overhaul.md`. Daftar 129 aset + prompt produksi:
 `list-asset-rework.md`.
 
+![game feel](shots/29-feel-burst.png)
 ![hari](shots/24-day-palette.png)
 ![malam](shots/25-night-palette.png)
 ![dungeon](shots/27-dungeon-palette.png)

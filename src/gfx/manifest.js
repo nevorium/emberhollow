@@ -133,6 +133,8 @@ add('portraits', 'portrait_queen', 48, 48, 'assets/portraits/portrait-queen.png'
 
 // ---------- efek & layar judul ----------
 add('effects', 'swing', 64, 64, 'assets/effects/swing.png');
+add('effects', 'p_dust', 10, 10, 'assets/effects/particle-dust.png');
+add('effects', 'p_spark', 8, 8, 'assets/effects/particle-spark.png');
 add('effects', 'title_bg', 960, 540, 'assets/effects/title-bg.png');
 add('effects', 'dark', 512, 512, 'assets/effects/vignette.png');
 

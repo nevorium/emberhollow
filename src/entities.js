@@ -4,6 +4,7 @@
 import Phaser from 'phaser';
 import { ENEMIES, ITEMS, JOBS, TILE } from './data.js';
 import { sfx } from './sfx.js';
+import { entityDepth, feetOf } from './gfx/depth.js';
 
 export const BOND_THRESHOLDS = [0, 100, 300, 600, 1000];
 export function bondRank(xp) {
@@ -23,7 +24,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     super(scene, x, y, 'player');
     scene.add.existing(this);
     scene.physics.add.existing(this);
-    this.setDepth(7);
+    this.setDepth(entityDepth(feetOf(this)));
     this.body.setSize(16, 16);
     this.body.setOffset(4, 14);
     this.speed = 170;
@@ -70,6 +71,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
     if (mv.x < 0) this.setFlipX(true);
     else if (mv.x > 0) this.setFlipX(false);
+    this.setDepth(entityDepth(feetOf(this)));
     // regen dari charm (di luar combat kasar: selalu jalan, kecil)
     const st = this.scene.state;
     const s = st.getStats(time / 1000);
@@ -98,7 +100,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     super(scene, x, y, d.tex);
     scene.add.existing(this);
     scene.physics.add.existing(this);
-    this.setDepth(6);
+    this.setDepth(entityDepth(y + d.h / 2));
     this.type = type;
     this.def = d;
     this.raid = raid;
@@ -160,6 +162,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (this.hp <= 0) return;
     if (this.aura) this.aura.setPosition(this.x, this.y);
     if (this.glow) this.glow.setPosition(this.x, this.y + 8);
+    this.setDepth(entityDepth(this.y + this.displayHeight / 2));
     const dt = delta;
     const dist = Phaser.Math.Distance.Between(this.x, this.y, p.x, p.y);
 
@@ -326,7 +329,7 @@ export class Villager extends Phaser.GameObjects.Sprite {
   constructor(scene, data) {
     super(scene, data.x, data.y, data.tex);
     scene.add.existing(this);
-    this.setDepth(6);
+    this.setDepth(entityDepth(data.y + 16));
     this.d = data;
     this.nameText = scene.add
       .text(0, -26, data.name, {
@@ -373,6 +376,7 @@ export class Villager extends Phaser.GameObjects.Sprite {
     // hati & nama harus ikut gerak (villager berjalan lewat tween, bukan setPos)
     if (this.hearts.y !== this.y - 38 || this.hearts.x !== this.x) this.hearts.setPosition(this.x, this.y - 38);
     if (this.nameText.y !== this.y - 26 || this.nameText.x !== this.x) this.nameText.setPosition(this.x, this.y - 26);
+    this.setDepth(entityDepth(feetOf(this)));
     if (!this.d.recruited) {
       // wander di sekitar plaza
       this.wanderT -= delta;

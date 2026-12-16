@@ -1,14 +1,18 @@
 import Phaser from 'phaser';
 import TitleScene from './scenes/TitleScene.js';
 import GameScene from './scenes/GameScene.js';
+import { PAL } from './gfx/palette.js';
 
 const config = {
   type: Phaser.AUTO,
   parent: 'game',
   width: 960,
   height: 540,
+  // pixel-perfect: tanpa smoothing, sprite tidak geser setengah piksel
   pixelArt: true,
-  backgroundColor: '#0b0e14',
+  antialias: false,
+  roundPixels: true,
+  backgroundColor: PAL.semantic.bg,
   physics: {
     default: 'arcade',
     arcade: { gravity: { x: 0, y: 0 }, debug: false },

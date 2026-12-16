@@ -60,6 +60,41 @@ const slotPos = (kind, itemKey, equipSlot) =>
   );
 
 // tombol di dalam panel: cari label teks lalu ambil bounds-nya
+// setelah teleport, kamera ikut di-snap supaya klik dunia presisi
+const snapCam = () =>
+  S(() => {
+    const sc = window.__game.scene.getScene('game');
+    sc.cameras.main.centerOn(sc.player.x, sc.player.y);
+    return true;
+  });
+
+// item hasil panen/drop: pindahkan player ke lokasi drop supaya magnet mengambilnya
+const collectDrops = async (rounds = 4) => {
+  for (let i = 0; i < rounds; i++) {
+    const moved = await S(() => {
+      const sc = window.__game.scene.getScene('game');
+      const d = sc.dropsGroup.getChildren().filter((o) => o.active)[0];
+      if (!d) return false;
+      sc.player.setPosition(d.x, d.y);
+      return true;
+    });
+    if (!moved) break;
+    await page.waitForTimeout(420);
+  }
+};
+
+// klik tombol panel berulang sampai kondisi terpenuhi (klik asli, bukan API)
+const clickUntil = async (posFn, condFn, tries = 4, gap = 450) => {
+  for (let i = 0; i < tries; i++) {
+    const p = await posFn();
+    if (!p) return false;
+    await page.mouse.click(p.x, p.y);
+    await page.waitForTimeout(gap);
+    if (await condFn()) return true;
+  }
+  return false;
+};
+
 const btnPos = (panelKey, label, nth = 0) =>
   S(
     ([pk, lb, n]) => {
@@ -239,6 +274,7 @@ for (let i = 0; i < 14; i++) {
       )[0];
     if (!t) return null;
     const cam = sc.cameras.main;
+    cam.centerOn(sc.player.x, sc.player.y);
     return { x: t.x - cam.scrollX, y: t.y - cam.scrollY };
   });
   if (!p) break;
@@ -266,6 +302,7 @@ for (let i = 0; i < 8; i++) {
       )[0];
     if (!t) return null;
     const cam = sc.cameras.main;
+    cam.centerOn(sc.player.x, sc.player.y);
     return { x: t.x - cam.scrollX, y: t.y - cam.scrollY };
   });
   if (!p) break;
@@ -314,6 +351,7 @@ if (spot) {
     ([tx, ty]) => {
       const sc = window.__game.scene.getScene('game');
       const cam = sc.cameras.main;
+      cam.centerOn(sc.player.x, sc.player.y);
       return { x: (tx + 0.5) * 32 - cam.scrollX, y: (ty + 0.5) * 32 - cam.scrollY };
     },
     [spot.tx, spot.ty]
@@ -390,6 +428,7 @@ const en = await S(() => {
     .filter((x) => x.active)
     .pop();
   window.__testSlime = e;
+  cam.centerOn(sc.player.x, sc.player.y);
   return { x: e.x - cam.scrollX, y: e.y - cam.scrollY, hp: e.hp };
 });
 for (let i = 0; i < 20; i++) {
@@ -398,6 +437,7 @@ for (let i = 0; i < 20; i++) {
     const e = window.__testSlime;
     if (!e || !e.active) return null;
     const cam = sc.cameras.main;
+    cam.centerOn(sc.player.x, sc.player.y);
     return { x: e.x - cam.scrollX, y: e.y - cam.scrollY, hp: e.hp };
   });
   if (!p) break;
@@ -489,19 +529,27 @@ const place = async (btype) => {
     ([tx, ty]) => {
       const sc = window.__game.scene.getScene('game');
       const cam = sc.cameras.main;
+      cam.centerOn(sc.player.x, sc.player.y);
       return { x: (tx + 0.5) * 32 - cam.scrollX, y: (ty + 0.5) * 32 - cam.scrollY };
     },
     [spot.tx, spot.ty]
   );
   await page.mouse.move(scr.x, scr.y);
   await page.waitForTimeout(350);
-  // taruh langsung di koordinat world (klik mouse bisa meleset kalau kamera masih lerp)
-  await S(
-    ([tx, ty]) => {
+  // taruh langsung di koordinat world: ghost digeser ke tile target dulu biar
+  // tidak tergantung posisi kamera (dulu flaky kalau kamera masih lerp)
+  await page.evaluate(
+    (c) => {
       const sc = window.__game.scene.getScene('game');
-      sc._tryPlace({ x: (tx + 0.5) * 32, y: (ty + 0.5) * 32 });
+      const pl = sc.placement;
+      if (pl) {
+        pl.tx = c.tx;
+        pl.ty = c.ty;
+        pl.ok = sc._canPlacePub(pl.type, c.tx, c.ty);
+      }
+      sc._tryPlace({ x: (c.tx + 0.5) * 32, y: (c.ty + 0.5) * 32 });
     },
-    [spot.tx, spot.ty]
+    { tx: spot.tx, ty: spot.ty }
   );
   await page.waitForTimeout(450);
   return await S((bt) => {
@@ -520,6 +568,7 @@ if (farmOk === true) {
     const spr = sc.plots[0];
     sc.player.setPosition(spr.x + 30, spr.y);
     const cam = sc.cameras.main;
+    cam.centerOn(sc.player.x, sc.player.y);
     return { x: spr.x - cam.scrollX, y: spr.y - cam.scrollY };
   });
   await page.waitForTimeout(700);
@@ -528,6 +577,7 @@ if (farmOk === true) {
       const sc = window.__game.scene.getScene('game');
       const spr = sc.plots[0];
       const cam = sc.cameras.main;
+      cam.centerOn(sc.player.x, sc.player.y);
       return { x: spr.x - cam.scrollX, y: spr.y - cam.scrollY };
     });
     await page.mouse.click(p.x, p.y);
@@ -784,10 +834,10 @@ if (pedPos) {
   check('panel pilih artifact terbuka', panel === true);
   const pick = await btnPos('artifact', 'Ambil', 0);
   const before = await S(() => (window.__game.scene.getScene('game').state.flags.artifacts || []).length);
-  if (pick) {
-    await page.mouse.click(pick.x, pick.y);
-    await page.waitForTimeout(600);
-  }
+  await clickUntil(
+    () => btnPos('artifact', 'Ambil', 0),
+    async () => (await S(() => (window.__game.scene.getScene('game').state.flags.artifacts || []).length)) > before
+  );
   const after = await S(() => {
     const sc = window.__game.scene.getScene('game');
     return { artifacts: sc.state.flags.artifacts || [], panel: !!sc.ui.panels.artifact };
@@ -916,13 +966,15 @@ for (let i = 0; i < 10; i++) {
         (a, b) => Math.hypot(a.x - sc.player.x, a.y - sc.player.y) - Math.hypot(b.x - sc.player.x, b.y - sc.player.y)
       )[0];
     if (!t) return null;
+    sc.cameras.main.centerOn(sc.player.x, sc.player.y);
     return { x: t.x - sc.cameras.main.scrollX, y: t.y - sc.cameras.main.scrollY };
   });
   if (!p) break;
   await page.mouse.click(p.x, p.y);
   await page.waitForTimeout(320);
 }
-await page.waitForTimeout(2200);
+await page.waitForTimeout(1400);
+await collectDrops();
 const ashWood = await S(() => window.__game.scene.getScene('game').state.countItem('ash_wood'));
 check('tebang pohon mati → Ashwood Log', ashWood > 0, `ash_wood=${ashWood}`);
 
@@ -943,13 +995,15 @@ for (let i = 0; i < 12; i++) {
         (a, b) => Math.hypot(a.x - sc.player.x, a.y - sc.player.y) - Math.hypot(b.x - sc.player.x, b.y - sc.player.y)
       )[0];
     if (!r) return null;
+    sc.cameras.main.centerOn(sc.player.x, sc.player.y);
     return { x: r.x - sc.cameras.main.scrollX, y: r.y - sc.cameras.main.scrollY };
   });
   if (!p) break;
   await page.mouse.click(p.x, p.y);
   await page.waitForTimeout(300);
 }
-await page.waitForTimeout(2000);
+await page.waitForTimeout(1400);
+await collectDrops();
 const ashOre = await S(() => window.__game.scene.getScene('game').state.countItem('ash_ore'));
 check('tambang besi abu → Ash Iron Ore', ashOre > 0, `ash_ore=${ashOre}`);
 
@@ -971,6 +1025,7 @@ for (let i = 0; i < 5; i++) {
         (a, b2) => Math.hypot(a.x - sc.player.x, a.y - sc.player.y) - Math.hypot(b2.x - sc.player.x, b2.y - sc.player.y)
       )[0];
     if (!b) return null;
+    sc.cameras.main.centerOn(sc.player.x, sc.player.y);
     return { x: b.x - sc.cameras.main.scrollX, y: b.y - sc.cameras.main.scrollY, wx: b.x, wy: b.y };
   });
   if (!p) break;
@@ -988,7 +1043,8 @@ if (lastReed) {
     [lastReed.wx, lastReed.wy]
   );
 }
-await page.waitForTimeout(1800);
+await page.waitForTimeout(1200);
+await collectDrops(3);
 const reeds = await S(() => window.__game.scene.getScene('game').state.countItem('fen_reed'));
 check('panen gulma rawa → Fen Reed', reeds > 0, `fen_reed=${reeds}`);
 
@@ -1074,6 +1130,11 @@ const ped = await S(() => {
   const sc = window.__game.scene.getScene('game');
   sc.player.setPosition(sc.peddler.x - 34, sc.peddler.y + 26);
   sc.player.setVelocity(0, 0);
+  sc.cameras.main.centerOn(sc.player.x, sc.player.y);
+  // minggirkan villager yang kebetulan lewat supaya E memilih peddler
+  sc.villagerEnts.forEach((v) => {
+    if (Math.hypot(v.x - sc.peddler.x, v.y - sc.peddler.y) < 140) v.setPosition(sc.peddler.x - 420, sc.peddler.y);
+  });
   return { open: sc.peddlerOpen, x: sc.peddler.x, y: sc.peddler.y, gold: sc.state.gold };
 });
 await page.waitForTimeout(800);
@@ -1579,6 +1640,264 @@ check(
   JSON.stringify(compLeave)
 );
 
+// ============================================================
+// 11f) OVERHAUL M0/M1 — manifest aset, palet, depth sort, banner
+// ============================================================
+const gfxPure = await page.evaluate(async () => {
+  const man = await import('/src/gfx/manifest.js');
+  const pal = await import('/src/gfx/palette.js');
+  const dep = await import('/src/gfx/depth.js');
+  const loader = await import('/src/gfx/loader.js');
+  const keys = Object.keys(man.ASSET_MANIFEST);
+  return {
+    count: man.ASSET_COUNT,
+    unique: new Set(keys).size === keys.length,
+    sizes: keys.every((k) => man.ASSET_MANIFEST[k].w > 0 && man.ASSET_MANIFEST[k].h > 0),
+    hasTiles: !!man.ASSET_MANIFEST.tiles && man.ASSET_MANIFEST.tiles.w === 352,
+    hasIcons: keys.filter((k) => k.startsWith('i_')).length,
+    summary: loader.assetSummary(),
+    grass: pal.TERRAIN.grass,
+    outline: pal.SEMANTIC.outline,
+    // depth: makin bawah (y besar) makin depan
+    d1: dep.entityDepth(100),
+    d2: dep.entityDepth(900),
+    entityOverProp: dep.entityDepth(900) > dep.worldDepth(900),
+    propUnder: dep.worldDepth(0) > dep.DEPTH.ground,
+  };
+});
+check(
+  'manifest aset lengkap & unik (118 file)',
+  gfxPure.count === 118 && gfxPure.unique === true && gfxPure.sizes === true && gfxPure.hasTiles === true,
+  JSON.stringify({ count: gfxPure.count, unique: gfxPure.unique, sizes: gfxPure.sizes, hasTiles: gfxPure.hasTiles })
+);
+check('manifest memuat 49 ikon item', gfxPure.hasIcons === 49, String(gfxPure.hasIcons));
+check(
+  'tanpa PNG: semua masih prosedural (fallback)',
+  gfxPure.summary.total === 118 && gfxPure.summary.loaded === 0 && gfxPure.summary.procedural === 118,
+  JSON.stringify(gfxPure.summary)
+);
+check(
+  'palet terpusat dipakai renderer',
+  gfxPure.grass === '#6BA455' && gfxPure.outline === '#2A1F18',
+  `${gfxPure.grass} / ${gfxPure.outline}`
+);
+check(
+  'depth sort: kaki menentukan urutan gambar',
+  gfxPure.d2 > gfxPure.d1 && gfxPure.entityOverProp === true && gfxPure.propUnder === true,
+  JSON.stringify({ d1: gfxPure.d1, d2: gfxPure.d2 })
+);
+
+// depth nyata di scene: prop & karakter memakai band yang sama
+const depthScene = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const p = sc.player;
+  const tree = sc.trees.getChildren()[0];
+  const vil = sc.villagerEnts[0];
+  return {
+    playerDepth: p.depth,
+    treeDepth: tree ? tree.depth : -1,
+    villagerDepth: vil ? vil.depth : -1,
+    peddlerDepth: sc.peddler ? sc.peddler.depth : -1,
+    peddlerNameDepth: sc.peddlerName ? sc.peddlerName.depth : -1,
+    bandOk: p.depth > 4 && p.depth < 6 && tree.depth > 4 && tree.depth < 6,
+  };
+});
+check(
+  'prop & karakter satu band depth (bisa saling menutupi)',
+  depthScene.bandOk === true && depthScene.peddlerDepth > 4 && depthScene.peddlerNameDepth >= 8,
+  JSON.stringify(depthScene)
+);
+
+// bug: banner tutorial tidak boleh muncul saat panel terbuka
+const tutBanner = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  sc.ui.openInventory();
+  const inside = sc.ui.tutCont.visible;
+  sc.ui.closePanel('inv');
+  const outside = sc.ui.tutCont.visible;
+  return { inside, outside, active: sc.ui.tutActive };
+});
+check(
+  'banner tutorial disembunyikan saat panel terbuka',
+  tutBanner.inside === false && tutBanner.outside === true,
+  JSON.stringify(tutBanner)
+);
+
+// ============================================================
+// 11g) GAME FEEL — trauma shake, hit-stop, partikel, bayangan, aksesibilitas
+// ============================================================
+const feelPure = await page.evaluate(async () => {
+  const f = await import('/src/feel.js');
+  const t0 = f.shakeOffset(1, 1000);
+  const t1 = f.shakeOffset(1, 1240);
+  const half = f.shakeOffset(0.4, 1000);
+  const off = f.effectFor('large', { shake: 0, flash: 0, reduceMotion: false });
+  const on = f.effectFor('large', { shake: 1, flash: 1, reduceMotion: false });
+  const calm = f.effectFor('large', { shake: 1, flash: 1, reduceMotion: true });
+  const lean = f.easeLookAhead({ x: 0, y: 0 }, { x: 26, y: 0 }, 0.05);
+  return {
+    moves: t0.x !== t1.x || t0.y !== t1.y,
+    scales: Math.abs(t0.x) > Math.abs(half.x),
+    decay: f.decayTrauma(1, 0.25, 1.6) === 0.6000000000000001 || Math.abs(f.decayTrauma(1, 0.25) - 0.6) < 1e-9,
+    decayClamp: f.decayTrauma(0.1, 2) === 0,
+    offTrauma: off.trauma,
+    offParticles: off.particles,
+    onHitStop: on.hitStop,
+    onParticles: on.particles,
+    calmParticles: calm.particles,
+    calmFlash: calm.flash,
+    calmHitStop: calm.hitStop,
+    eased: lean.x > 0 && lean.x < 26,
+    clamp: f.normalizeSettings({ shake: 5, flash: -2 }).shake === 1 && f.normalizeSettings({ flash: -2 }).flash === 0,
+    cycle: f.cycleSetting({ shake: 1, flash: 1, reduceMotion: false }, 'shake').shake === 0,
+    label: f.settingLabel({ shake: 0, flash: 1, reduceMotion: false }, 'shake').includes('OFF'),
+  };
+});
+check(
+  'feel: trauma shake bergerak & skala dengan trauma',
+  feelPure.moves === true && feelPure.scales === true,
+  JSON.stringify({ moves: feelPure.moves, scales: feelPure.scales })
+);
+check(
+  'feel: trauma meluruh terhadap waktu nyata',
+  feelPure.decay === true && feelPure.decayClamp === true,
+  JSON.stringify({ decay: feelPure.decay, clamp: feelPure.decayClamp })
+);
+check(
+  'feel: aksesibilitas mematikan getar/kilat & mode gerak minim meredam efek',
+  feelPure.offTrauma === 0 &&
+    feelPure.offParticles === feelPure.onParticles &&
+    feelPure.onHitStop === 110 &&
+    feelPure.calmParticles < feelPure.onParticles &&
+    feelPure.calmHitStop < feelPure.onHitStop &&
+    feelPure.calmFlash < 0.8,
+  JSON.stringify({
+    off: feelPure.offTrauma,
+    onP: feelPure.onParticles,
+    calmP: feelPure.calmParticles,
+    calmStop: feelPure.calmHitStop,
+  })
+);
+check(
+  'feel: look-ahead di-ease, setelan di-clamp & bisa di-toggle',
+  feelPure.eased === true && feelPure.clamp === true && feelPure.cycle === true && feelPure.label === true,
+  JSON.stringify(feelPure)
+);
+
+const feelScene = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  sc.feel.trauma = 0;
+  sc.feel.hitStopUntil = 0;
+  sc.feedback('large', sc.player.x, sc.player.y);
+  const trauma = sc.feel.trauma;
+  const stop = sc.feel.hitStopUntil - sc.time.now;
+  const parts = sc.emitDust.alive ? sc.emitDust.alive.length : -1;
+  return {
+    trauma,
+    stop,
+    hasEmitters: !!sc.emitDust && !!sc.emitSpark,
+    texDust: sc.textures.exists('p_dust'),
+    texSpark: sc.textures.exists('p_spark'),
+    parts,
+  };
+});
+check(
+  'feedback(): trauma naik, hit-stop aktif, partikel memakai tekstur baru',
+  feelScene.trauma >= 0.5 &&
+    feelScene.stop > 60 &&
+    feelScene.hasEmitters === true &&
+    feelScene.texDust &&
+    feelScene.texSpark,
+  JSON.stringify(feelScene)
+);
+
+const hitStop = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  let calls = 0;
+  const orig = sc.player.update;
+  sc.player.update = () => {
+    calls++;
+  };
+  sc.feel.hitStopUntil = sc.time.now + 400;
+  sc.update(sc.time.now, 16);
+  const during = calls;
+  sc.feel.hitStopUntil = 0;
+  sc.update(sc.time.now + 500, 16);
+  const after = calls;
+  sc.player.update = orig;
+  sc.feel.trauma = 0;
+  sc.feel.hitStopUntil = 0;
+  return { during, after };
+});
+check('hit-stop membekukan gameplay lalu pulih', hitStop.during === 0 && hitStop.after === 1, JSON.stringify(hitStop));
+
+const feelCamera = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  const cam = sc.cameras.main;
+  const dz = cam.deadzone ? { w: cam.deadzone.width, h: cam.deadzone.height } : null;
+  sc.feel.trauma = 0.9;
+  sc._updateFeelCamera(sc.time.now + 37, 0.016);
+  const off = { x: cam.followOffset.x, y: cam.followOffset.y };
+  const rot = cam.rotation;
+  sc.feel.trauma = 0;
+  sc._updateFeelCamera(sc.time.now + 40, 0.9);
+  const calm = { x: cam.followOffset.x, y: cam.followOffset.y, rot: cam.rotation };
+  return { dz, off, rot, calm, lerp: { x: cam.lerp.x, y: cam.lerp.y } };
+});
+check(
+  'kamera: deadzone + getar lewat follow-offset, balik tenang tanpa sisa rotasi',
+  feelCamera.dz &&
+    feelCamera.dz.w === 140 &&
+    (Math.abs(feelCamera.off.x) > 0.5 || Math.abs(feelCamera.off.y) > 0.5) &&
+    Math.abs(feelCamera.calm.x) < 1e-9 &&
+    Math.abs(feelCamera.calm.y) < 1e-9 &&
+    feelCamera.calm.rot === 0,
+  JSON.stringify(feelCamera)
+);
+
+const shadows = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  sc._syncShadows();
+  const p = sc.player;
+  const sh = sc._shadows.get(p);
+  const v = sc.villagerEnts[0];
+  const vsh = v ? sc._shadows.get(v) : null;
+  const count = sc._shadows.size;
+  return {
+    hasPlayer: !!sh,
+    underPlayer: sh ? sh.depth < p.depth : false,
+    below: sh ? sh.y > p.y : false,
+    hasVillager: !!vsh,
+    count,
+  };
+});
+check(
+  'bayangan kontak ada di bawah kaki & mengikuti depth entitas',
+  shadows.hasPlayer && shadows.underPlayer && shadows.below && shadows.hasVillager,
+  JSON.stringify(shadows)
+);
+
+const feelSettings = await S(() => {
+  const sc = window.__game.scene.getScene('game');
+  sc.ui.openPause();
+  const cont = sc.ui.panels.pause ? sc.ui.panels.pause.cont : null;
+  const btnCount = cont ? cont.list.filter((o) => o.type === 'Container').length : -1;
+  sc.ui.closePanel('pause');
+  // toggle getar lewat API yang sama dengan tombol pause
+  sc.feelSet = { ...sc.feelSet, shake: 0 };
+  if (sc.state.flags) sc.state.flags.feel = { ...sc.feelSet };
+  const saved = JSON.parse(localStorage.getItem('emberhollow_save_v1') || '{}');
+  sc.feelSet = { shake: 1, flash: 1, reduceMotion: false };
+  if (sc.state.flags) sc.state.flags.feel = { ...sc.feelSet };
+  return { btnCount, hasFeat: !!(saved && saved.flags), paused: cont ? cont.visible : null };
+});
+check(
+  'menu pause: 8 tombol termasuk 3 toggle aksesibilitas',
+  feelSettings.btnCount === 8,
+  JSON.stringify(feelSettings)
+);
+
+// asset:check lolos (belum ada PNG, jadi 0/116)
 // 12) save & load
 const saveOk = await S(() => {
   const raw = localStorage.getItem('emberhollow_save_v1');

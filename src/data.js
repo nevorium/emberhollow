@@ -58,11 +58,12 @@ export function regionIdAtPixel(px) {
 }
 
 export const DAY_LEN = 480; // 1 Village Day = 8 menit (sesuai GDD)
+// dark = kekuatan vignette; tint = warna suasana layar (blend MULTIPLY)
 export const PHASES = [
-  { id: 'dawn', name: 'Fajar', until: 120, dark: 0.35 },
-  { id: 'day', name: 'Siang', until: 360, dark: 0.0 },
-  { id: 'dusk', name: 'Senja', until: 420, dark: 0.22 },
-  { id: 'night', name: 'Malam', until: DAY_LEN, dark: 0.8 },
+  { id: 'dawn', name: 'Fajar', until: 120, dark: 0.35, tint: 0x8ea6d8, tintA: 0.1 },
+  { id: 'day', name: 'Siang', until: 360, dark: 0.0, tint: 0xffffff, tintA: 0 },
+  { id: 'dusk', name: 'Senja', until: 420, dark: 0.22, tint: 0xe08a50, tintA: 0.16 },
+  { id: 'night', name: 'Malam', until: DAY_LEN, dark: 0.8, tint: 0x24356b, tintA: 0.42 },
 ];
 
 // ------------------------------------------------------------
